@@ -65,7 +65,7 @@ export const smartRoutes = {
     if (intent === 'account') {
       const items = parseAccounts(text, opts); if (!items.length) return clarify('Try: “add salary account balance 152,927.79 and saving account 10,000”.');
       const { results: accs } = await env.DB.prepare('SELECT name FROM accounts WHERE user_id=? AND archived=0').bind(user.id).all();
-      const lines = items.map((i) => { const ex = accs.some((a) => a.name.toLowerCase() === i.name.toLowerCase()); return [ex ? `Set balance · ${i.name}` : `New ${i.type} account · ${i.name}`, fmt(Math.round(i.balance * 100), i.currency)]; });
+      const lines = items.map((i) => { const ex = accs.some((a) => a.name.toLowerCase() === i.name.toLowerCase()); return [ex ? `Set balance · ${i.name}` : `New ${i.type} account · ${i.name}`, i.balance < 0 ? `You owe ${fmt(Math.round(-i.balance * 100), i.currency)}` : fmt(Math.round(i.balance * 100), i.currency)]; });
       return confirm('account', items.length > 1 ? 'Accounts' : lines[0][0].startsWith('Set') ? 'Update account balance' : 'Create account', lines, '/accounts/batch', { items });
     }
 

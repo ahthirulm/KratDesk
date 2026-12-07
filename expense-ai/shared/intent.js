@@ -7,7 +7,8 @@ export function detectIntent(raw) {
   const t = raw.trim().toLowerCase();
   if (/\?\s*$/.test(t) || /^(how|what|which|when|where|who|show|list|total|average|compare|did i|do i|am i|can i)\b/.test(t)) return 'question';
   if (/\btransfer(?:red)?\b/.test(t) && /\bfrom\b/.test(t) && /\bto\b/.test(t)) return 'transfer';
-  if (/\baccounts?\b/.test(t) && (/\b(add|create|open|new|make|set\s?up)\b/.test(t) || /\b(balance|has|have|now|is|with)\b/.test(t)) && /\d/.test(t) && !/\b(transfer|from)\b/.test(t)) return 'account';
+  if (/\d/.test(t) && !/\b(transfer|from|paid|pay|bought|payment|bill|instal?lments?)\b/.test(t)
+    && ((/\baccounts?\b/.test(t) && /\b(add|create|open|new|make|set\s?up|balance|has|have|now|is|with)\b/.test(t)) || (/\b(credit cards?|debit cards?|wallet|cash)\b/.test(t) && /\b(add|create|open|new|make|owe|owing|outstanding|limit|balance)\b/.test(t)))) return 'account';
   if (/\b(repaid|repay|paid back|returned|gave back|settled)\b|\bpaid \w+ back\b|\b\w+ (paid|returned|repaid) me\b/.test(t) && !/\bsplit\b/.test(t)) return 'repay';
   if (/\b(lent|lend|loaned|borrowed|borrow)\b/.test(t)) return 'loan';
   if (/\bsplit\b|\bshare\b.*\bwith\b/.test(t)) return 'group';
@@ -117,17 +118,19 @@ export function parseRepay(raw, opts) {
 /** "add salary account 152,927.79 and saving account 10000" -> [{name,type,currency,balance}] */
 export function parseAccounts(raw, opts) {
   const segs = raw.split(/\s*(?:\band\b|;|&|,\s)\s*/i).map((x) => x.trim()).filter(Boolean); const out = [];
-  const drop = /\b(add|create|open|new|make|set\s?up|my|the|a|an|me|please|bank|balance|balances|is|are|has|have|now|with|of|opening|currently|as|at|in|total|rs|lkr|usd|aed|eur|gbp|inr)\b/gi;
+  const drop = /\b(add|create|open|new|make|set\s?up|my|the|a|an|me|please|bank|balance|balances|is|are|has|have|now|with|of|opening|currently|as|at|in|total|owe|owing|outstanding|limit|due|used|rs|lkr|usd|aed|eur|gbp|inr)\b/gi;
   let ctxCur = null;
   for (const seg of segs) {
     const base = parseOne(seg, opts); if (!base && !/\d/.test(seg)) continue; if (!base) continue;
     const num = /(\d[\d,]*(?:\.\d+)?)\s*([kKmM]\b)?/.exec(seg);
-    let name = seg.replace(/[\d,]*\d(?:\.\d+)?\s*[kKmM]?\b/g, ' ').replace(drop, ' ').replace(/[^a-zA-Z' -]/g, ' ').replace(/\s+/g, ' ').trim();
+    let name = seg.replace(/[\d,]*\d(?:\.\d+)?\s*(?:[kKmM](?![a-zA-Z]))?/g, ' ').replace(drop, ' ').replace(/[^a-zA-Z' -]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!/\baccount\b/i.test(name) && /\baccount/i.test(seg)) name += ' Account';
-    name = name.split(' ').filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') || 'Bank Account';
+    name = name.split(' ').filter(Boolean).map((w) => (w === w.toUpperCase() && w.length > 1 ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(' ') || 'Bank Account';
     const low = name.toLowerCase(); const type = /\bcash\b/.test(low) ? 'cash' : /\b(card|credit)\b/.test(low) ? 'card' : /\bwallet\b/.test(low) ? 'wallet' : /\bsaving/.test(low) ? 'savings' : 'bank';
     ctxCur = ctxCur || (/\b(lkr|usd|aed|eur|gbp|inr)\b/i.test(seg) ? base.currency : null);
-    out.push({ name, type, currency: base.currency, explicitCur: /\b(lkr|usd|aed|eur|gbp|inr|rs)\b/i.test(seg), balance: base.amount });
+    // a credit card's number is what you OWE (stored as a negative balance); a stated limit is not a balance
+    const balance = type === 'card' ? (/\blimit\b/i.test(seg) ? 0 : -Math.abs(base.amount)) : base.amount;
+    out.push({ name, type, currency: base.currency, explicitCur: /\b(lkr|usd|aed|eur|gbp|inr|rs)\b/i.test(seg), balance });
   }
   for (const a of out) if (!a.explicitCur && ctxCur) a.currency = ctxCur;
   return out.map(({ explicitCur, ...a }) => a);

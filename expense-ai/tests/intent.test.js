@@ -60,3 +60,10 @@ test('account intent', () => {
   assert.deepEqual(a.map((x) => [x.name, x.type, x.currency, x.balance]), [['Salary Account', 'bank', 'LKR', 152927.79], ['Saving Account', 'savings', 'LKR', 10000]]);
   assert.equal(parseAccounts('create cash account 5000', o)[0].type, 'cash');
 });
+
+test('credit cards store what you owe as a negative balance', () => {
+  const o = { today: '2026-12-09', defaultCurrency: 'LKR' };
+  const a = parseAccounts('Sampath credit card 200000 lkr, HNB credit card 98000lkr', o);
+  assert.deepEqual(a.map((x) => [x.name, x.type, x.balance]), [['Sampath Credit Card', 'card', -200000], ['HNB Credit Card', 'card', -98000]]);
+  assert.equal(parseAccounts('HNB credit card limit 98000', o)[0].balance, 0);
+});
