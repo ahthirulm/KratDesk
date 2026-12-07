@@ -31,3 +31,10 @@ test('real Sampath card alert (no year, "Auth Pmt", Avl Bal ignored)', () => {
   const [m] = parseSms(t, { today: '2026-12-09' });
   assert.deepEqual([m.amount, m.currency, m.kind, m.merchant, m.date, m.last4], [10000, 'LKR', 'expense', 'Union Chemists Pte Ltd', '2026-12-07', '3032']);
 });
+
+test('attach digits to an existing account without an amount', () => {
+  const o = { today: T, defaultCurrency: 'LKR' };
+  const a = parseAccounts('add HNB Salary Account ending 2106', o);
+  assert.deepEqual(a.map((x) => [x.name, x.balance, x.last4]), [['HNB Salary Account', null, '2106']]);
+  assert.equal(detectIntent('add HNB Salary Account ending 2106'), 'account');
+});

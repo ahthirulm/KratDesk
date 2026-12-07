@@ -124,12 +124,12 @@ export function parseAccounts(raw, opts) {
   let ctxCur = null;
   for (let seg of segs) {
     const l4 = /\b(?:ending(?:\s+with|\s+in)?|ends(?:\s+with)?|last\s*(?:4|four)(?:\s*digits)?(?:\s*(?:are|is|:))?)\s*[x*.]*(\d{4})\b/i.exec(seg); const last4 = l4 ? l4[1] : null; if (l4) seg = seg.replace(l4[0], ' ');
-    const base = parseOne(seg, opts); if (!base && !/\d/.test(seg)) continue; if (!base) continue;
-    const num = /(\d[\d,]*(?:\.\d+)?)\s*([kKmM]\b)?/.exec(seg);
+    const base = parseOne(seg, opts); if (!base && !last4) continue;
     let name = seg.replace(/[\d,]*\d(?:\.\d+)?\s*(?:[kKmM](?![a-zA-Z]))?/g, ' ').replace(drop, ' ').replace(/[^a-zA-Z' -]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!/\baccount\b/i.test(name) && /\baccount/i.test(seg)) name += ' Account';
     name = name.split(' ').filter(Boolean).map((w) => (w === w.toUpperCase() && w.length > 1 ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(' ') || 'Bank Account';
     const low = name.toLowerCase(); const type = /\bcash\b/.test(low) ? 'cash' : /\b(card|credit)\b/.test(low) ? 'card' : /\bwallet\b/.test(low) ? 'wallet' : /\bsaving/.test(low) ? 'savings' : 'bank';
+    if (!base) { out.push({ name, type, currency: opts.defaultCurrency, balance: null, last4 }); continue; }   // "add Salary Account ending 2106": only attach the digits
     ctxCur = ctxCur || (/\b(lkr|usd|aed|eur|gbp|inr)\b/i.test(seg) ? base.currency : null);
     // a credit card's number is what you OWE (stored as a negative balance); a stated limit is not a balance
     const isLimit = type === 'card' && /\blimit\b/i.test(seg);

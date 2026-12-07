@@ -7,6 +7,7 @@ import { isCurrency, toUsdMinor, CURRENCIES } from '../../shared/currencies.js';
 import { isDate, addDays, nextOccurrence } from '../../shared/money.js';
 import { computeSplits } from '../../shared/money.js';
 
+const digits4 = (v) => { const g = [...new Set(String(v || '').match(/\b\d{4}\b/g) || [])].slice(0, 4); return g.length ? g.join(',') : null; };   // several cards/numbers may point at one account
 const publicUser = (u) => ({ id: u.id, username: u.username, display_name: u.display_name, role: u.role, must_change: !!u.must_change, base_currency: u.base_currency, email: u.email || '', digest_monthly: !!u.digest_monthly, notify_push: u.notify_push !== 0 });
 const today = (ctx) => (isDate(ctx.body?.today) ? ctx.body.today : isDate(ctx.url.searchParams.get('today')) ? ctx.url.searchParams.get('today') : new Date().toISOString().slice(0, 10));
 export { today };
@@ -181,7 +182,7 @@ export const accountRoutes = {
     const opening = Math.round(Number(body.opening_balance || 0) * 100);
     if (!Number.isFinite(opening) || Math.abs(opening) > 1e13) throw bad('Invalid opening balance');
     const color = /^#[0-9a-f]{6}$/i.test(body.color || '') ? body.color : '#6366f1';
-    const last4 = /^\d{4}$/.test(String(body.last4 || '')) ? String(body.last4) : null;
+    const last4 = digits4(body.last4);
     const limit = type === 'card' && Number(body.credit_limit) > 0 ? Math.round(Number(body.credit_limit) * 100) : null;
     if (body.id) {
       const r = await env.DB.prepare('UPDATE accounts SET name=?,type=?,opening_balance=?,color=?,archived=?,credit_limit=?,last4=? WHERE id=? AND user_id=?')
@@ -199,9 +200,9 @@ export const accountRoutes = {
     const { rates } = await getRates(env); const existing = await accountList(env, user, rates); const done = [];
     for (const it of items) {
       const name = str(it.name, 'Name', { min: 1, max: 60 }), hasBal = it.balance != null, bal = hasBal ? Math.round(Number(it.balance) * 100) : 0; if (!Number.isFinite(bal) || Math.abs(bal) > 1e13) throw bad('Invalid balance');
-      const lim = Number(it.limit) > 0 ? Math.round(Number(it.limit) * 100) : null, l4 = /^\d{4}$/.test(String(it.last4 || '')) ? String(it.last4) : null;
+      const lim = Number(it.limit) > 0 ? Math.round(Number(it.limit) * 100) : null, l4 = digits4(it.last4);
       const hit = existing.find((a) => a.name.toLowerCase() === name.toLowerCase() && !a.archived);
-      if (hit) { await env.DB.prepare('UPDATE accounts SET opening_balance=opening_balance+?,credit_limit=COALESCE(?,credit_limit),last4=COALESCE(?,last4) WHERE id=? AND user_id=?').bind(hasBal ? bal - hit.balance : 0, lim, l4, hit.id, user.id).run(); done.push({ name: hit.name, action: 'updated' }); }
+      if (hit) { await env.DB.prepare('UPDATE accounts SET opening_balance=opening_balance+?,credit_limit=COALESCE(?,credit_limit),last4=? WHERE id=? AND user_id=?').bind(hasBal ? bal - hit.balance : 0, lim, digits4(`${hit.last4 || ''} ${l4 || ''}`), hit.id, user.id).run(); done.push({ name: hit.name, action: 'updated' }); }
       else {
         const type = ['bank', 'cash', 'card', 'wallet', 'savings'].includes(it.type) ? it.type : 'bank';
         await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at,credit_limit,last4) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(uid(), user.id, name, type, isCurrency(it.currency) ? it.currency : user.base_currency, bal, '#6366f1', now(), type === 'card' ? lim : null, l4).run();
