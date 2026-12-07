@@ -95,3 +95,22 @@ export function avatar(name, size = 32) {
   const a = h('span', { class: 'avatar' }, (name || '?').trim().charAt(0).toUpperCase());
   const hue = [...name].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 360, 11); a.style.background = `hsl(${hue} 65% 48%)`; a.style.width = a.style.height = size + 'px'; a.style.fontSize = size * 0.45 + 'px'; return a;
 }
+
+// ---- line icons (24x24, stroke=currentColor). Consistent across platforms, unlike emoji.
+const IC = {
+  home: ['M3 11l9-8 9 8', 'M5 10v10h5v-6h4v6h5V10'], list: ['M8 6h12M8 12h12M8 18h12', 'M4 6h.01M4 12h.01M4 18h.01'],
+  calendar: ['M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M3 10h18M8 3v4M16 3v4'],
+  chart: ['M5 20V10M12 20V4M19 20v-7'], bank: ['M3 10l9-6 9 6', 'M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18'],
+  target: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M12 12h.01'],
+  users: ['M16 20v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1', 'M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M20 20v-1a4 4 0 0 0-3-3.8', 'M16 4.2a3.5 3.5 0 0 1 0 6.6'],
+  swap: ['M7 7h13l-3-3', 'M17 17H4l3 3'], sliders: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 7m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M9 17m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
+  shield: ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 'M9 12l2 2 4-4'], menu: ['M4 7h16M4 12h16M4 17h16'], plus: ['M12 5v14M5 12h14'],
+  sparkle: ['M12 3c.7 4.6 2.4 6.3 7 7-4.6.7-6.3 2.4-7 7-.7-4.6-2.4-6.3-7-7 4.6-.7 6.3-2.4 7-7z', 'M19 16c.3 1.8 1 2.5 2.8 2.8-1.8.3-2.5 1-2.8 2.8-.3-1.8-1-2.5-2.8-2.8 1.8-.3 2.5-1 2.8-2.8z'],
+  wallet: ['M3 7a2 2 0 0 1 2-2h12v4', 'M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z', 'M16 14.5h.01'],
+  down: ['M12 4v14M6 12l6 6 6-6'], trend: ['M3 17l6-6 4 4 8-8', 'M15 7h6v6'], moon: ['M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z'], logout: ['M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5', 'M16 8l4 4-4 4M20 12H9'],
+};
+export function icon(name, size = 20) {
+  const s = svg('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ic' });
+  for (const d of IC[name] || IC.list) s.append(svg('path', { d })); return s;
+}
+export const skeleton = () => h('div', { class: 'skel-page', 'aria-busy': 'true' }, h('div', { class: 'skel h1' }), h('div', { class: 'grid g4 keep2' }, [1, 2, 3, 4].map(() => h('div', { class: 'skel card-s' }))), h('div', { class: 'grid g21', style: { marginTop: '16px' } }, h('div', { class: 'skel card-l' }), h('div', { class: 'skel card-l' })));

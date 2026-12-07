@@ -1,9 +1,15 @@
 import { h, state, money, field, input, modal, toast, currencySelect, categorySelect, confirmBox, catMeta, relDay, clear } from '../ui.js';
 import { get, post, del, attempt } from '../api.js';
-import { refresh, loadState } from '../main.js';
+import { refresh, loadState, canInstall, doInstall, isStandalone } from '../main.js';
 
 export async function render() {
   await loadState(); const root = h('div', {}, h('div', { class: 'page-h' }, h('div', {}, h('h1', {}, 'Settings'), h('p', {}, 'Profile, security, categories, budgets and recurring items.'))));
+  if (!isStandalone()) {
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    root.append(h('div', { class: 'card', style: { marginBottom: '16px' } }, h('h2', {}, '📱 Install on your phone'),
+      h('p', { class: 'muted' }, ios ? 'In Safari tap the Share button, then “Add to Home Screen”. It opens full-screen like a normal app.' : 'Install SpendWise to your home screen. It opens full-screen like a normal app and loads instantly.'),
+      !ios && h('button', { class: 'btn primary', onclick: async () => { if (!(await doInstall())) toast('Open your browser menu and choose “Install app” / “Add to Home screen”.'); } }, canInstall() ? 'Install app' : 'How to install')));
+  }
   // profile
   const name = input({ value: state.user.display_name, maxlength: 60 }), cur = currencySelect(state.user.base_currency);
   root.append(h('div', { class: 'grid g2' },

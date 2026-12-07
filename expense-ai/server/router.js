@@ -4,11 +4,13 @@ import { authRoutes, adminRoutes, peopleRoutes, miscRoutes, accountRoutes, goalR
 import { expenseRoutes } from './routes/expenses.js';
 import { groupRoutes } from './routes/groups.js';
 import { loanRoutes } from './routes/loans.js';
+import { billRoutes } from './routes/bills.js';
+import { smartRoutes } from './routes/smart.js';
 
 const PUBLIC = new Set(['GET /session', 'POST /login', 'POST /setup']);
 const ADMIN_ONLY = (k) => k.includes(' /admin/');
 const table = [];
-for (const set of [authRoutes, adminRoutes, peopleRoutes, miscRoutes, accountRoutes, goalRoutes, reportRoutes, expenseRoutes, groupRoutes, loanRoutes])
+for (const set of [authRoutes, adminRoutes, peopleRoutes, miscRoutes, accountRoutes, goalRoutes, reportRoutes, expenseRoutes, groupRoutes, loanRoutes, billRoutes, smartRoutes])
   for (const [k, fn] of Object.entries(set)) {
     const [method, path] = k.split(' ');
     table.push({ key: k, method, re: new RegExp('^' + path.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn });

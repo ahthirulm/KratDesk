@@ -126,13 +126,15 @@ export const miscRoutes = {
   'GET /bootstrap': async ({ env, user, url }) => {
     const t = today({ url }); const { rates, live } = await getRates(env);
     await materializeRecurring(env, user, t, rates);
+    await (await import('./bills.js')).runAutopay(env, user, t, rates);
     const [categories, budgets, recurring] = await Promise.all([
       getCategories(env, user.id),
       env.DB.prepare('SELECT category,amount FROM budgets WHERE user_id=?').bind(user.id).all(),
       env.DB.prepare('SELECT r.*,g.name group_name FROM recurring r LEFT JOIN groups g ON g.id=r.group_id WHERE r.user_id=? ORDER BY next_date').bind(user.id).all(),
     ]);
     const pending = await env.DB.prepare("SELECT COUNT(*) n FROM loans WHERE status='pending' AND created_by<>? AND (lender_id=? OR borrower_id=?)").bind(user.id, user.id, user.id).first();
-    return json({ user: publicUser(user), categories, budgets: budgets.results, recurring: recurring.results, rates, rates_live: live, currencies: CURRENCIES, pending_loans: pending.n });
+    const due = await env.DB.prepare("SELECT COUNT(*) n FROM bills WHERE user_id=? AND active=1 AND next_due <= date(?, '+' || remind_days || ' days')").bind(user.id, t).first();
+    return json({ bills_due: due.n, user: publicUser(user), categories, budgets: budgets.results, recurring: recurring.results, rates, rates_live: live, currencies: CURRENCIES, pending_loans: pending.n });
   },
   'GET /rates': async ({ env }) => json(await getRates(env)),
 

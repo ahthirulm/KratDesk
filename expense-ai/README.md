@@ -87,3 +87,16 @@ Tests: `npm test` (parser, split/settlement maths, AI guard-rails with a fake mo
 
 ## Layout
 `public/` static app (vanilla ES modules) · `functions/api/[[path]].js` single API entry · `server/` routes, auth, AI, reports · `shared/` parser + money maths (used by server and tests) · `migrations/` D1 schema.
+
+
+## Bills & scheduled payments
+Add school fees, loan instalments, rent etc. under **Bills** (once/weekly/monthly/quarterly/yearly, optional instalment count, autopay). Due items show on the dashboard; "Pay" records the expense and advances the due date. Export `/api/bills/calendar` as `.ics` to get phone-calendar reminders. Pages has no background jobs, so in-app reminders appear when the app is opened (add a cron Worker for true push).
+
+## Smart bar
+The dashboard bar routes anything you type (expense, bill, savings, transfer, loan, split, question) and shows a confirmation card before saving.
+
+## Install as an app
+Open the site on your phone and use *Add to Home Screen* (Settings has an install button).
+
+## Deploying without wrangler asset upload
+`node build-embed.mjs` produces `dist-embed/_worker.js` (all assets embedded). Upload it to the Pages deployments API as `_worker.js`; apply new migrations with `wrangler d1 migrations apply spendwise --remote`.

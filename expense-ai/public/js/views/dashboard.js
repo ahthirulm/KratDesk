@@ -1,42 +1,56 @@
-import { h, state, money, field, relDay, catMeta, monthStart, monthEnd, toast, modal, empty, clear, spinner, shortDate } from '../ui.js';
+import { icon, h, state, money, field, relDay, catMeta, monthStart, monthEnd, toast, modal, empty, clear, spinner, shortDate } from '../ui.js';
 import { get, post, del, attempt } from '../api.js';
 import { donut, monthBars, areaChart, legend, progress, hbars } from '../charts.js';
 import { refresh } from '../main.js';
 import { editExpenseModal, txRow } from './transactions.js';
+import { billRow } from './bills.js';
+import { loadState } from '../main.js';
 
-const EXAMPLES = ['bought shoes for 25000 LKR today', 'lunch 1,200 and bus fare 80 yesterday', '$15 netflix 3 days ago', 'received salary 150000', 'electricity bill 4,300 last friday'];
+const EXAMPLES = ['school fee 45000 every term, remind me 5 days before', 'split dinner 6000 with amma', 'lent kamal 5000', 'save 10000 to laptop', 'how much did I spend on food this month?', 'bought shoes for 25000 LKR today', 'lunch 1,200 and bus fare 80 yesterday', '$15 netflix 3 days ago', 'received salary 150000'];
 
 export async function render() {
   const base = state.user.base_currency;
-  const [rep, goals, recent] = await Promise.all([get(`/reports?from=${monthStart()}&to=${monthEnd()}`), get('/goals'), get('/expenses?limit=8')]);
+  const [rep, goals, recent, billsRes] = await Promise.all([get(`/reports?from=${monthStart()}&to=${monthEnd()}`), get('/goals'), get('/expenses?limit=8'), get('/bills')]);
+  const dueBills = billsRes.bills.filter((b) => b.active && ['overdue', 'due_today', 'soon'].includes(b.status));
   const root = h('div', {});
   const t = rep.totals, dExp = rep.prev.expense ? Math.round(((t.expense - rep.prev.expense) / rep.prev.expense) * 100) : null;
   const totalBal = state.accounts.filter((a) => !a.archived).reduce((a, x) => a + x.balance_base, 0);
 
   // ---- AI quick add
-  const inp = h('input', { placeholder: 'Type like you talk: “bought shoes for 25000 LKR today”', 'aria-label': 'Describe an expense', maxlength: 500 });
+  const inp = h('input', { placeholder: 'Type anything: an expense, a bill, a loan, a question…', 'aria-label': 'Describe an expense', maxlength: 500 });
   const acc = state.accounts.length ? h('select', { 'aria-label': 'Account', style: { maxWidth: '170px' } }, h('option', { value: '' }, 'Account…'), state.accounts.filter((a) => !a.archived).map((a) => h('option', { value: a.id }, a.name))) : null;
   const go = h('button', { class: 'btn primary', type: 'submit' }, 'Add ✨');
   const record = async (e) => {
     e.preventDefault(); const text = inp.value.trim(); if (!text) return; go.disabled = true; go.textContent = 'Thinking…';
-    const r = await attempt(() => post('/ai/record', { text, account_id: acc?.value || undefined }));
+    const r = await attempt(() => post('/ai/smart', { text, account_id: acc?.value || undefined }));
     go.disabled = false; go.textContent = 'Add ✨'; if (!r) return;
+    if (r.intent === 'clarify') return toast(r.message, { kind: 'err', ms: 8000 });
+    if (r.intent === 'question') { inp.value = ''; return askNow(r.question); }
+    if (r.intent === 'confirm') return confirmCard(r, () => { inp.value = ''; });
     inp.value = '';
     for (const s of r.saved) toast(`${s.kind === 'income' ? '＋' : '✓'} ${s.title} · ${money(s.amount, s.currency)} · ${catMeta(s.category).icon} ${s.category} · ${relDay(s.date)}`, {
       ms: 9000, action: { label: 'Undo', fn: async () => { await attempt(() => del('/expenses/' + s.id), 'Removed'); refresh(); } } });
-    refresh(); if (r.saved.length === 1) setTimeout(() => {}, 0);
+    refresh();
+  };
+  const answer = h('div', {});
+  const askNow = async (q) => {
+    clear(answer).append(spinner()); const r = await attempt(() => post('/ai/ask', { question: q })); clear(answer); if (!r) return;
+    answer.append(h('div', { class: 'card', style: { marginTop: '12px' } }, h('div', { class: 'muted', style: { fontSize: '.8rem' } }, '✦ ' + q), h('p', { class: 'headline' }, r.answer), r.groups && hbars(r.groups.map((g) => ({ label: g.key, value: g.total, text: g.text }))), r.rows && h('div', { class: 'list' }, r.rows.map((x) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 't' }, x.title), h('div', { class: 's' }, `${x.date} · ${x.category}`)), h('div', { class: 'amt' }, x.text))))));
   };
   root.append(h('div', { class: 'page-h' }, h('div', {}, h('h1', {}, `Hi ${state.user.display_name.split(' ')[0]} 👋`), h('p', {}, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })))),
-    h('form', { class: 'ai', onsubmit: record }, h('h2', {}, h('span', { class: 'spark' }, '✦'), 'Quick add with AI'), h('div', { class: 'ai-in' }, inp, acc, go),
-      h('div', { class: 'ex' }, EXAMPLES.map((x) => h('button', { type: 'button', onclick: () => { inp.value = x; inp.focus(); } }, x)))));
+    h('form', { class: 'ai', onsubmit: record }, h('h2', {}, h('span', { class: 'spark' }, icon('sparkle', 16)), 'Tell me anything'), h('div', { class: 'ai-in' }, inp, acc, go),
+      h('div', { class: 'ex' }, EXAMPLES.map((x) => h('button', { type: 'button', onclick: () => { inp.value = x; inp.focus(); } }, x)))),
+    answer);
 
   // ---- KPIs
-  const kpi = (l, v, sub, cls) => h('div', { class: 'card kpi' }, h('div', { class: 'lbl' }, l), h('div', { class: 'val ' + (cls || '') }, v), h('div', { class: 'sub' }, sub));
+  const kpi = (l, v, sub, cls, ic = 'wallet') => h('div', { class: 'card kpi' }, h('span', { class: 'kpi-i ' + (cls || '') }, icon(ic, 18)), h('div', { class: 'lbl' }, l), h('div', { class: 'val ' + (cls || '') }, v), h('div', { class: 'sub' }, sub));
   root.append(h('div', { class: 'grid g4 keep2', style: { margin: '16px 0' } },
-    kpi('Spent this month', money(t.expense, base), dExp == null ? 'No data last month' : h('span', { class: 'chip ' + (dExp > 0 ? 'up' : 'down') }, `${dExp > 0 ? '▲' : '▼'} ${Math.abs(dExp)}% vs last month`)),
-    kpi('Income', money(t.income, base), `${t.count} transactions`),
-    kpi('Net / savings rate', money(t.net, base, { sign: true }), t.income ? `${t.savings_rate}% of income saved` : 'Add income to see rate', t.net >= 0 ? 'pos' : 'neg'),
-    kpi('Total balance', state.accounts.length ? money(totalBal, base) : '—', state.accounts.length ? `${state.accounts.length} account(s)` : h('a', { href: '#/accounts', class: 'link' }, 'Add a bank account'))));
+    kpi('Spent this month', money(t.expense, base), dExp == null ? 'No data last month' : h('span', { class: 'chip ' + (dExp > 0 ? 'up' : 'down') }, `${dExp > 0 ? '▲' : '▼'} ${Math.abs(dExp)}% vs last month`), '', 'wallet'),
+    kpi('Income', money(t.income, base), `${t.count} transactions`, '', 'down'),
+    kpi('Net / savings rate', money(t.net, base, { sign: true }), t.income ? `${t.savings_rate}% of income saved` : 'Add income to see rate', t.net >= 0 ? 'pos' : 'neg', 'trend'),
+    kpi('Total balance', state.accounts.length ? money(totalBal, base) : '—', state.accounts.length ? `${state.accounts.length} account(s)` : h('a', { href: '#/accounts', class: 'link' }, 'Add a bank account'), '', 'bank')));
+
+  if (dueBills.length) root.append(h('div', { class: 'card', style: { marginBottom: '16px', borderColor: 'var(--warn)' } }, h('div', { class: 'card-h' }, h('h2', {}, `📅 ${dueBills.length} payment${dueBills.length > 1 ? "s need" : " needs"} attention`), h('a', { class: 'link', href: '#/bills' }, 'All bills')), h('div', { class: 'list' }, dueBills.slice(0, 4).map((b) => billRow(b, () => { loadState().then(refresh); })))));
 
   // ---- charts
   const catData = rep.by_category.slice(0, 7).map((c) => ({ label: `${catMeta(c.category).icon} ${c.category}`, value: c.total, color: catMeta(c.category).color, text: money(c.total, base, { compact: true }) }));
@@ -76,4 +90,13 @@ function askBox() {
     const r = await attempt(() => post('/ai/ask', { question: q.value })); clear(out); if (!r) return;
     out.append(h('p', { class: 'headline' }, r.answer), r.groups && h('div', {}, hbars(r.groups.map((g) => ({ label: g.key, value: g.total, text: g.text })))), r.rows && h('div', { class: 'list' }, r.rows.map((x) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 't' }, x.title), h('div', { class: 's' }, `${x.date} · ${x.category}`)), h('div', { class: 'amt' }, x.text)))));
   } }, h('div', { class: 'row gap' }, q, h('button', { class: 'btn' }, 'Ask')), out);
+}
+
+const TYPE_ICON = { bill: '📅', goal: '🎯', transfer: '⇄', loan: '🤝', group: '👥' };
+function confirmCard(r, done) {
+  const m = modal(`${TYPE_ICON[r.type] || '✦'} ${r.title}`, h('div', {},
+    h('div', { class: 'list' }, r.lines.map(([k, v]) => h('div', { class: 'item' }, h('div', { class: 'grow muted' }, k), h('div', { class: 'amt' }, v)))),
+    h('p', { class: 'muted', style: { fontSize: '.85rem' } }, 'Check this looks right. Nothing is saved until you confirm.'),
+    h('div', { class: 'row end gap' }, h('button', { class: 'btn ghost', onclick: () => m.close() }, 'Cancel'),
+      h('button', { class: 'btn primary', onclick: async (e) => { e.target.disabled = true; const ok = await attempt(() => post(r.action.path, r.action.body), 'Done ✓'); if (ok) { m.close(); done(); await loadState(); refresh(); } else e.target.disabled = false; } }, 'Confirm'))));
 }

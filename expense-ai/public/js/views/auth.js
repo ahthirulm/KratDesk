@@ -1,7 +1,9 @@
-import { h, clear, field, input, toast } from '../ui.js';
+import { h, clear, field, input, toast, icon } from '../ui.js';
 import { api } from '../api.js';
 
-const brand = (t, sub) => [h('h1', {}, h('img', { src: '/icon.svg', alt: '' }), t), h('p', { class: 'muted' }, sub)];
+const brand = (t, sub) => [h('div', { class: 'auth-logo' }, h('img', { src: '/icon.svg', alt: '', width: 56, height: 56 })), h('h1', {}, t), h('p', { class: 'muted', style: { margin: '4px 0 18px' } }, sub)];
+const hero = () => h('aside', { class: 'auth-hero' }, h('img', { src: '/icon.svg', alt: '', width: 72, height: 72 }), h('h2', {}, 'Spend', h('b', {}, 'Wise')), h('p', {}, 'Your family’s private money companion.'),
+  h('ul', {}, [['sparkle', 'Type it like you say it — AI files it for you'], ['users', 'Split bills, rent and loans with family'], ['calendar', 'Never miss a school fee or instalment'], ['shield', 'Private by design — only you see your data']].map(([i, t]) => h('li', {}, icon(i, 18), t))));
 
 export function loginView(app, needsSetup, done) {
   const err = h('div', { class: 'err-t', role: 'alert' });
@@ -17,11 +19,11 @@ export function loginView(app, needsSetup, done) {
       done();
     } catch (x) { err.textContent = x.message; btn.disabled = false; }
   };
-  clear(app).append(h('div', { class: 'login' }, h('form', { class: 'card', onsubmit: submit },
+  clear(app).append(h('div', { class: 'auth' }, hero(), h('div', { class: 'login' }, h('form', { class: 'card', onsubmit: submit },
     ...brand('SpendWise', needsSetup ? 'First run: create the administrator account.' : 'Private family expenses. Sign in to continue.'),
     needsSetup && field('Setup token', f.token), needsSetup && field('Your name', f.name), needsSetup && field('Default currency (3 letters)', f.cur),
     field('Username', f.user), field('Password', f.pw), err, btn,
-    !needsSetup && h('p', { class: 'muted', style: { fontSize: '.8rem', marginTop: '14px' } }, 'No sign-up here. Ask your administrator for an account.'))));
+    !needsSetup && h('p', { class: 'muted', style: { fontSize: '.8rem', marginTop: '14px' } }, 'No sign-up here. Ask your administrator for an account.')))));
   f.user.focus();
 }
 

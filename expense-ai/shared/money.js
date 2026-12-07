@@ -82,5 +82,6 @@ export function nextOccurrence(s, freq) {
   if (freq === 'daily') return addDays(s, 1);
   if (freq === 'weekly') return addDays(s, 7);
   if (freq === 'monthly') return addMonths(s, 1);
+  if (freq === 'quarterly') return addMonths(s, 3);
   return addMonths(s, 12);
 }
