@@ -100,3 +100,12 @@ Open the site on your phone and use *Add to Home Screen* (Settings has an instal
 
 ## Deploying without wrangler asset upload
 `node build-embed.mjs` produces `dist-embed/_worker.js` (all assets embedded). Upload it to the Pages deployments API as `_worker.js`; apply new migrations with `wrangler d1 migrations apply spendwise --remote`.
+
+## Phone alerts, budgets, digests (v3)
+* **Push + inbox:** Settings → *Turn on for this device*. A separate free Worker (`cron/`, build with `node build-cron.mjs`) runs every morning: due/overdue bills, 80%/100% personal and shared budget alerts, autopay, and a monthly AI summary on the 1st. Push uses VAPID keys (`VAPID_PUBLIC`, `VAPID_PRIVATE_JWK`, `VAPID_SUBJECT`) set on **both** the Pages project and the cron Worker. Admin → *Run reminders now* triggers it manually.
+* **Email (optional):** enable Cloudflare Email Routing for your domain, verify each recipient address, then add a `send_email` binding named `EMAIL` and a `MAIL_FROM` variable (an address on your domain) to the cron Worker. Users add their address in Settings. Without it, reminders still arrive by push and in the inbox.
+* **Receipt scan:** camera button on Home. Uses Workers AI vision; an admin must click *Enable receipt scanning* once (accepts Meta's Llama 3.2 licence). The result is an editable draft — it is never saved automatically.
+* **Bank CSV import:** Transactions → *Import CSV*. Column auto-detect (single amount or debit/credit), AI + history categories, possible duplicates unticked.
+* **Trips:** travel mode with local currency default, budget and per-day allowance. **Shared budgets:** per group, owner-set.
+* **Extra lock (optional):** put Cloudflare Access (Zero Trust, free for ≤50 users) in front of `expense.scopule.com` → Add application → Self-hosted → allow only your family's emails. Keep `/manifest.webmanifest`, `/sw.js`, `/icon*.png` unprotected via a Bypass policy so the installed app keeps working.
+* **WhatsApp:** deliberately not included. Only Meta's paid Business API may initiate messages; unofficial libraries risk banning the number.

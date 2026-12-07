@@ -130,3 +130,8 @@ export async function goalList(env, user, today) {
     return { ...g, saved, remaining, pct: Math.min(100, Math.round((saved / g.target) * 100)), pace, months_left, required_monthly, status, eta, contributions: mine.slice(0, 20) };
   });
 }
+
+/** The user's trip covering `date` (newest first), or null. */
+export async function tripFor(env, userId, date) {
+  return (await env.DB.prepare('SELECT id,name,currency,start_date,end_date,budget FROM trips WHERE user_id=? AND start_date<=? AND end_date>=? ORDER BY created_at DESC LIMIT 1').bind(userId, date, date).first()) || null;
+}

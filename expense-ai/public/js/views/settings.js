@@ -1,6 +1,7 @@
 import { h, state, money, field, input, modal, toast, currencySelect, categorySelect, confirmBox, catMeta, relDay, clear } from '../ui.js';
 import { get, post, del, attempt } from '../api.js';
 import { refresh, loadState, canInstall, doInstall, isStandalone } from '../main.js';
+import { pushState, enablePush, disablePush } from '../push.js';
 
 export async function render() {
   await loadState(); const root = h('div', {}, h('div', { class: 'page-h' }, h('div', {}, h('h1', {}, 'Settings'), h('p', {}, 'Profile, security, categories, budgets and recurring items.'))));
@@ -16,6 +17,19 @@ export async function render() {
     h('form', { class: 'card', onsubmit: async (e) => { e.preventDefault(); const r = await attempt(() => post('/me', { display_name: name.value, base_currency: cur.value }), 'Profile saved'); if (r) { await loadState(); refresh(); } } },
       h('h2', {}, 'Profile'), field('Name', name), field('Main currency', cur, 'Reports and totals are shown in this currency. Each transaction keeps its own currency.'), h('button', { class: 'btn primary' }, 'Save')),
     passwordCard()));
+  // notifications
+  const ps = await pushState().catch(() => ({ supported: false })); const email = input({ type: 'email', value: state.user.email || '', placeholder: 'you@example.com (optional)', maxlength: 200, autocomplete: 'email' });
+  const dig = input({ type: 'checkbox', checked: state.user.digest_monthly });
+  const save = () => attempt(() => post('/me/notify', { email: email.value, digest_monthly: dig.checked, notify_push: true }), 'Saved');
+  root.append(h('div', { class: 'card', style: { marginTop: '16px' } }, h('h2', {}, '🔔 Reminders & alerts'),
+    h('p', { class: 'muted' }, 'Every morning the server checks your bills, budgets and shared budgets, and sends alerts even when the app is closed. On iPhone, add the app to your Home Screen first.'),
+    h('div', { class: 'row gap wrap' },
+      !ps.supported ? h('span', { class: 'muted' }, 'Push is not supported in this browser.') : !ps.server ? h('span', { class: 'muted' }, 'Push is not configured on the server.')
+        : ps.subscribed ? [h('span', { class: 'status done' }, 'On for this device'), h('button', { class: 'btn sm', onclick: async () => { const r = await attempt(() => post('/push/test', {}), 'Test sent — check your notifications'); r; } }, 'Send test'), h('button', { class: 'btn sm ghost', onclick: async () => { await attempt(() => disablePush(), 'Turned off for this device'); refresh(); } }, 'Turn off')]
+        : h('button', { class: 'btn primary', onclick: async () => { if (await attempt(() => enablePush(), 'Alerts turned on')) refresh(); } }, 'Turn on for this device')),
+    h('form', { style: { marginTop: '14px' }, onsubmit: async (e) => { e.preventDefault(); if (await save()) { await loadState(); } } },
+      field('Email (optional)', email, 'Bill reminders and your monthly summary are also emailed here when email delivery is set up on the server.'),
+      h('label', { class: 'row gap', style: { margin: '8px 0 12px' } }, dig, 'Send me a monthly AI summary'), h('button', { class: 'btn' }, 'Save'))));
   // budgets
   const bcat = h('select', {}, h('option', { value: '*' }, '📦 Overall monthly budget'), state.cats.filter((c) => !['Salary', 'Other Income'].includes(c.name)).map((c) => h('option', { value: c.name }, `${c.icon} ${c.name}`))), bamt = input({ type: 'number', step: '0.01', min: '0', placeholder: `Amount in ${state.user.base_currency}` });
   root.append(h('div', { class: 'card', style: { marginTop: '16px' } }, h('h2', {}, 'Monthly budgets'),

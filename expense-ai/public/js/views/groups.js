@@ -1,6 +1,7 @@
 import { h, state, money, field, input, modal, toast, currencySelect, categorySelect, empty, confirmBox, avatar, relDay, catMeta, clear } from '../ui.js';
 import { get, post, del, attempt } from '../api.js';
 import { refresh } from '../main.js';
+import { progress } from '../charts.js';
 
 const ICONS = ['👥', '🏠', '👨‍👩‍👧', '✈️', '🍽️', '🎉', '💼', '🏖️'];
 
@@ -70,6 +71,13 @@ async function detail(id) {
     h('div', { class: 'card' }, h('h2', {}, 'Settle up'), d.suggestions.length ? h('div', { class: 'list' }, d.suggestions.map((s) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('b', {}, names[s.from]), ' → ', h('b', {}, names[s.to])), h('div', { class: 'amt' }, money(s.amount, cur)),
       h('button', { class: 'btn sm', onclick: () => settleModal(g, s.from, s.to, s.amount, names, reload) }, 'Record payment')))) : h('p', { class: 'muted' }, 'Everyone is settled up 🎉'),
       h('p', { class: 'muted', style: { fontSize: '.8rem', marginTop: '10px' } }, 'These are the fewest payments that clear every balance. Money moves outside the app — record it here when it happens.'))));
+  // shared budgets
+  const gb = await get(`/groups/${g.id}/budgets`);
+  const bcat = h('select', {}, h('option', { value: '*' }, '📦 Whole group'), state.cats.filter((c) => !['Salary', 'Other Income'].includes(c.name)).map((c) => h('option', { value: c.name }, `${c.icon} ${c.name}`))), bamt = input({ type: 'number', step: '0.01', min: '0', placeholder: `Monthly limit in ${cur}`, style: { flex: '1 1 150px' } }); bcat.style.flex = '1 1 180px';
+  root.append(h('div', { class: 'card', style: { marginTop: '16px' } }, h('h2', {}, 'Shared monthly budget'),
+    gb.budgets.length ? h('div', { class: 'list' }, gb.budgets.map((b) => { const pct = Math.round((b.spent / b.amount) * 100); return h('div', { class: 'item', style: { display: 'block' } }, h('div', { class: 'row between' }, h('b', {}, b.category === '*' ? '📦 Whole group' : `${catMeta(b.category).icon} ${b.category}`), h('span', { class: pct >= 100 ? 'neg' : '' }, `${money(b.spent, cur)} / ${money(b.amount, cur)}`)), progress(pct, { warn: pct >= 100 }),
+      gb.owner && h('button', { class: 'link', onclick: async () => { await attempt(() => post(`/groups/${g.id}/budgets`, { category: b.category, amount: 0 })); reload(); } }, 'Remove')); })) : h('p', { class: 'muted' }, 'Set a monthly limit for the whole group or a category (e.g. Groceries). Everyone is notified at 80% and 100%.'),
+    gb.owner && h('form', { class: 'row gap wrap', style: { marginTop: '10px', alignItems: 'stretch' }, onsubmit: async (e) => { e.preventDefault(); const r = await attempt(() => post(`/groups/${g.id}/budgets`, { category: bcat.value, amount: bamt.value }), 'Budget saved'); if (r) reload(); } }, bcat, bamt, h('button', { class: 'btn' }, 'Set'))));
   // expenses
   root.append(h('div', { class: 'card', style: { marginTop: '16px' } }, h('h2', {}, 'Expenses'), d.expenses.length ? h('div', { class: 'list' }, d.expenses.map((e) => { const m = catMeta(e.category); const ic = h('div', { class: 'ic' }, m.icon); ic.style.background = m.color + '26'; const mine = e.splits.find((s) => s.user_id === state.user.id);
     return h('div', { class: 'item' }, ic, h('div', { class: 'grow' }, h('div', { class: 't' }, e.title), h('div', { class: 's' }, `${relDay(e.date)} · ${names[e.paid_by]} paid · split ${e.split_mode} (${e.splits.length})${e.orig_currency !== cur ? ` · orig ${money(e.orig_amount, e.orig_currency)}` : ''}`)),

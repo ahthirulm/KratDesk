@@ -1,0 +1,18 @@
+# Daily reminders / budget alerts / monthly AI digest. Deploy:  npx wrangler deploy -c cron/wrangler.toml
+name = "spendwise-cron"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+[triggers]
+crons = ["30 2 * * *"]            # 02:30 UTC = 08:00 in Sri Lanka
+[[d1_databases]]
+binding = "DB"
+database_name = "spendwise"
+database_id = "458e4d81-eac7-49ae-88c3-2c32e2835d88"
+[ai]
+binding = "AI"
+[vars]
+VAPID_SUBJECT = "mailto:noreply@scopule.com"
+# MAIL_FROM = "spendwise@scopule.com"     # enable together with the send_email binding below
+# [[send_email]]
+# name = "EMAIL"
+# Secrets (never commit):  npx wrangler secret put VAPID_PRIVATE_JWK -c cron/wrangler.toml   and set VAPID_PUBLIC as a var

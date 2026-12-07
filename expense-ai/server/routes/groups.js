@@ -4,7 +4,7 @@ import { ensureCategory } from '../data.js';
 import { isCurrency, convertMinor, CURRENCIES } from '../../shared/currencies.js';
 import { isDate, computeSplits, groupBalances, simplifyDebts } from '../../shared/money.js';
 
-async function requireMember(env, gid, uid_) {
+export async function requireMember(env, gid, uid_) {
   const g = await env.DB.prepare('SELECT g.* FROM groups g JOIN group_members m ON m.group_id=g.id WHERE g.id=? AND m.user_id=?').bind(gid, uid_).first();
   if (!g) throw notFound('Group not found'); return g;
 }

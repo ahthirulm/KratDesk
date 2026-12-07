@@ -6,3 +6,4 @@ dist/
 !*.sql
 server/assets.gen.js
 dist-embed/
+dist-cron/

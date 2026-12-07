@@ -6,11 +6,12 @@ import { groupRoutes } from './routes/groups.js';
 import { loanRoutes } from './routes/loans.js';
 import { billRoutes } from './routes/bills.js';
 import { smartRoutes } from './routes/smart.js';
+import { extraRoutes } from './routes/extras.js';
 
 const PUBLIC = new Set(['GET /session', 'POST /login', 'POST /setup']);
 const ADMIN_ONLY = (k) => k.includes(' /admin/');
 const table = [];
-for (const set of [authRoutes, adminRoutes, peopleRoutes, miscRoutes, accountRoutes, goalRoutes, reportRoutes, expenseRoutes, groupRoutes, loanRoutes, billRoutes, smartRoutes])
+for (const set of [authRoutes, adminRoutes, peopleRoutes, miscRoutes, accountRoutes, goalRoutes, reportRoutes, expenseRoutes, groupRoutes, loanRoutes, billRoutes, smartRoutes, extraRoutes])
   for (const [k, fn] of Object.entries(set)) {
     const [method, path] = k.split(' ');
     table.push({ key: k, method, re: new RegExp('^' + path.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn });
@@ -35,7 +36,7 @@ export async function handle(request, env) {
     let body = {};
     if (method !== 'GET' && method !== 'DELETE') {
       const text = await request.text();
-      if (text.length > 64 * 1024) throw new HttpError(413, 'Request too large');
+      if (text.length > (key === 'POST /ai/receipt' ? 1_500_000 : key === 'POST /import/commit' || key === 'POST /import/preview' ? 256 * 1024 : 64 * 1024)) throw new HttpError(413, 'Request too large');
       if (text) { try { body = JSON.parse(text); } catch { throw bad('Invalid JSON'); } }
       if (body === null || typeof body !== 'object' || Array.isArray(body)) throw bad('Invalid body');
     }

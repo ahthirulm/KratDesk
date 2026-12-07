@@ -2,12 +2,12 @@ import { bad, forbidden, notFound, json, str, uid, now, amountMinor, USERNAME_RE
 import { hashPassword, randomPassword, passwordProblem } from '../crypto.js';
 import { login, createSession, destroySession, killAllSessions, setPassword, audit, sessionCookie } from '../auth.js';
 import { getRates } from '../fx.js';
-import { getCategories, ensureCategory, accountList, goalList, buildReport, spendRows } from '../data.js';
+import { tripFor, getCategories, ensureCategory, accountList, goalList, buildReport, spendRows } from '../data.js';
 import { isCurrency, toUsdMinor, CURRENCIES } from '../../shared/currencies.js';
 import { isDate, addDays, nextOccurrence } from '../../shared/money.js';
 import { computeSplits } from '../../shared/money.js';
 
-const publicUser = (u) => ({ id: u.id, username: u.username, display_name: u.display_name, role: u.role, must_change: !!u.must_change, base_currency: u.base_currency });
+const publicUser = (u) => ({ id: u.id, username: u.username, display_name: u.display_name, role: u.role, must_change: !!u.must_change, base_currency: u.base_currency, email: u.email || '', digest_monthly: !!u.digest_monthly, notify_push: u.notify_push !== 0 });
 const today = (ctx) => (isDate(ctx.body?.today) ? ctx.body.today : isDate(ctx.url.searchParams.get('today')) ? ctx.url.searchParams.get('today') : new Date().toISOString().slice(0, 10));
 export { today };
 
@@ -133,8 +133,10 @@ export const miscRoutes = {
       env.DB.prepare('SELECT r.*,g.name group_name FROM recurring r LEFT JOIN groups g ON g.id=r.group_id WHERE r.user_id=? ORDER BY next_date').bind(user.id).all(),
     ]);
     const pending = await env.DB.prepare("SELECT COUNT(*) n FROM loans WHERE status='pending' AND created_by<>? AND (lender_id=? OR borrower_id=?)").bind(user.id, user.id, user.id).first();
+    const unread = await env.DB.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id=? AND read_at IS NULL').bind(user.id).first();
+    const trip = await tripFor(env, user.id, t);
     const due = await env.DB.prepare("SELECT COUNT(*) n FROM bills WHERE user_id=? AND active=1 AND next_due <= date(?, '+' || remind_days || ' days')").bind(user.id, t).first();
-    return json({ bills_due: due.n, user: publicUser(user), categories, budgets: budgets.results, recurring: recurring.results, rates, rates_live: live, currencies: CURRENCIES, pending_loans: pending.n });
+    return json({ unread: unread.n, trip, bills_due: due.n, user: publicUser(user), categories, budgets: budgets.results, recurring: recurring.results, rates, rates_live: live, currencies: CURRENCIES, pending_loans: pending.n });
   },
   'GET /rates': async ({ env }) => json(await getRates(env)),
 

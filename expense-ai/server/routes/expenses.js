@@ -1,6 +1,6 @@
 import { bad, notFound, json, str, uid, now, amountMinor, HttpError } from '../util.js';
 import { getRates } from '../fx.js';
-import { getCategories, ensureCategory, buildReport, spendRows } from '../data.js';
+import { getCategories, ensureCategory, buildReport, spendRows, tripFor } from '../data.js';
 import { isCurrency, toUsdMinor } from '../../shared/currencies.js';
 import { isDate, addDays } from '../../shared/money.js';
 import { ruleInsights } from '../../shared/insights.js';
@@ -21,8 +21,9 @@ async function readExpense(env, user, b, rates, t) {
 async function insert(env, user, e, source, raw) {
   const id = uid();
   await ensureCategory(env, user.id, e.category, e.kind);
-  await env.DB.prepare('INSERT INTO expenses(id,user_id,kind,title,amount,currency,amount_usd,category,note,date,account_id,source,raw_text,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(id, user.id, e.kind, e.title, e.amount, e.currency, e.amount_usd, e.category, e.note, e.date, e.account_id, source, raw ? raw.slice(0, 500) : null, now()).run();
+  const trip = await tripFor(env, user.id, e.date);
+  await env.DB.prepare('INSERT INTO expenses(id,user_id,kind,title,amount,currency,amount_usd,category,note,date,account_id,source,raw_text,created_at,trip_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(id, user.id, e.kind, e.title, e.amount, e.currency, e.amount_usd, e.category, e.note, e.date, e.account_id, source, raw ? raw.slice(0, 500) : null, now(), trip?.id || null).run();
   return id;
 }
 
@@ -64,7 +65,8 @@ export const expenseRoutes = {
   'POST /ai/record': async ({ env, user, body }) => {
     const text = str(body.text, 'Text', { min: 2, max: 500 }); const t = today({ body, url: new URL('http://x') });
     const { rates } = await getRates(env); const cats = await getCategories(env, user.id);
-    const { entries, via } = await parseSmart(env, user, text, t, cats);
+    const trip = await tripFor(env, user.id, t);   // travelling? default to the local currency
+    const { entries, via } = await parseSmart(env, trip ? { ...user, base_currency: trip.currency } : user, text, t, cats);
     if (!entries.length) return json({ error: "I couldn't find an amount. Try: “bought shoes for 25000 LKR today”." }, 422);
     let account_id = null;
     if (body.account_id) { const a = await env.DB.prepare('SELECT id FROM accounts WHERE id=? AND user_id=?').bind(String(body.account_id), user.id).first(); account_id = a?.id || null; }

@@ -5,6 +5,7 @@ import { refresh } from '../main.js';
 import { editExpenseModal, txRow } from './transactions.js';
 import { billRow } from './bills.js';
 import { loadState } from '../main.js';
+import { pickReceipt } from '../scan.js';
 
 const EXAMPLES = ['school fee 45000 every term, remind me 5 days before', 'split dinner 6000 with amma', 'lent kamal 5000', 'save 10000 to laptop', 'how much did I spend on food this month?', 'bought shoes for 25000 LKR today', 'lunch 1,200 and bus fare 80 yesterday', '$15 netflix 3 days ago', 'received salary 150000'];
 
@@ -20,6 +21,7 @@ export async function render() {
   const inp = h('input', { placeholder: 'Type anything: an expense, a bill, a loan, a question…', 'aria-label': 'Describe an expense', maxlength: 500 });
   const acc = state.accounts.length ? h('select', { 'aria-label': 'Account', style: { maxWidth: '170px' } }, h('option', { value: '' }, 'Account…'), state.accounts.filter((a) => !a.archived).map((a) => h('option', { value: a.id }, a.name))) : null;
   const go = h('button', { class: 'btn primary', type: 'submit' }, 'Add ✨');
+  const scan = state.ai ? h('button', { class: 'btn', type: 'button', title: 'Scan a receipt', 'aria-label': 'Scan a receipt', onclick: () => pickReceipt() }, icon('camera', 18)) : null;
   const record = async (e) => {
     e.preventDefault(); const text = inp.value.trim(); if (!text) return; go.disabled = true; go.textContent = 'Thinking…';
     const r = await attempt(() => post('/ai/smart', { text, account_id: acc?.value || undefined }));
@@ -38,7 +40,8 @@ export async function render() {
     answer.append(h('div', { class: 'card', style: { marginTop: '12px' } }, h('div', { class: 'muted', style: { fontSize: '.8rem' } }, '✦ ' + q), h('p', { class: 'headline' }, r.answer), r.groups && hbars(r.groups.map((g) => ({ label: g.key, value: g.total, text: g.text }))), r.rows && h('div', { class: 'list' }, r.rows.map((x) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 't' }, x.title), h('div', { class: 's' }, `${x.date} · ${x.category}`)), h('div', { class: 'amt' }, x.text))))));
   };
   root.append(h('div', { class: 'page-h' }, h('div', {}, h('h1', {}, `Hi ${state.user.display_name.split(' ')[0]} 👋`), h('p', {}, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })))),
-    h('form', { class: 'ai', onsubmit: record }, h('h2', {}, h('span', { class: 'spark' }, icon('sparkle', 16)), 'Tell me anything'), h('div', { class: 'ai-in' }, inp, acc, go),
+    h('form', { class: 'ai', onsubmit: record }, h('h2', {}, h('span', { class: 'spark' }, icon('sparkle', 16)), 'Tell me anything'), h('div', { class: 'ai-in' }, inp, acc, scan, go),
+      state.trip && h('div', { class: 'muted', style: { fontSize: '.8rem', margin: '6px 0' } }, `✈️ Travel mode: ${state.trip.name} — amounts without a currency are recorded in ${state.trip.currency}`),
       h('div', { class: 'ex' }, EXAMPLES.map((x) => h('button', { type: 'button', onclick: () => { inp.value = x; inp.focus(); } }, x)))),
     answer);
 

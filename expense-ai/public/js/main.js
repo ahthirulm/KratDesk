@@ -14,11 +14,11 @@ const ROUTES = {
   dashboard: ['home', 'Home', () => import('./views/dashboard.js')], transactions: ['list', 'Transactions', () => import('./views/transactions.js')],
   bills: ['calendar', 'Bills', () => import('./views/bills.js')], reports: ['chart', 'Reports', () => import('./views/reports.js')], accounts: ['bank', 'Accounts', () => import('./views/accounts.js')],
   goals: ['target', 'Savings', () => import('./views/goals.js')], groups: ['users', 'Split', () => import('./views/groups.js')],
-  loans: ['swap', 'Loans', () => import('./views/loans.js')], settings: ['sliders', 'Settings', () => import('./views/settings.js')],
+  loans: ['swap', 'Loans', () => import('./views/loans.js')], trips: ['plane', 'Trips', () => import('./views/trips.js')], inbox: ['bell', 'Alerts', () => import('./views/inbox.js')], settings: ['sliders', 'Settings', () => import('./views/settings.js')],
   admin: ['shield', 'Admin', () => import('./views/admin.js')],
 };
 const MOBILE = ['dashboard', 'transactions', 'groups', 'reports'];
-const MORE = ['bills', 'accounts', 'goals', 'loans', 'settings', 'admin'];
+const MORE = ['inbox', 'bills', 'accounts', 'goals', 'loans', 'trips', 'settings', 'admin'];
 
 function theme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('sw-theme', t); }
 theme(localStorage.getItem('sw-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
@@ -37,7 +37,7 @@ async function boot() {
 }
 export async function loadState() {
   const b = await get('/bootstrap');
-  Object.assign(state, { user: b.user, cats: b.categories, rates: b.rates, currencies: b.currencies, budgets: b.budgets, recurring: b.recurring, pending_loans: b.pending_loans, bills_due: b.bills_due, rates_live: b.rates_live });
+  Object.assign(state, { user: b.user, cats: b.categories, rates: b.rates, currencies: b.currencies, budgets: b.budgets, recurring: b.recurring, pending_loans: b.pending_loans, bills_due: b.bills_due, unread: b.unread, trip: b.trip, rates_live: b.rates_live });
   try { state.accounts = (await get('/accounts')).accounts; } catch { state.accounts = []; }
   try { state.ai = (await get('/ai/status')).ai; } catch { state.ai = false; }
 }
@@ -49,7 +49,7 @@ function shell() {
   stage = h('main', { class: 'main', id: 'stage' });
   clear(app).append(h('div', { class: 'shell' },
     h('aside', { class: 'side' }, h('div', { class: 'brand' }, h('img', { src: '/icon.svg', alt: '', width: 36, height: 36 }), h('span', {}, 'Spend', h('b', {}, 'Wise'))),
-      h('nav', { class: 'nav' }, items.map(([k, v]) => link(k, v, k === 'loans' ? loanBadge() : k === 'bills' && state.bills_due ? h('span', { class: 'badge' }, state.bills_due) : null))),
+      h('nav', { class: 'nav' }, items.map(([k, v]) => link(k, v, k === 'loans' ? loanBadge() : k === 'bills' && state.bills_due ? h('span', { class: 'badge' }, state.bills_due) : k === 'inbox' && state.unread ? h('span', { class: 'badge' }, state.unread) : null))),
       h('div', { class: 'foot' },
         h('div', { class: 'userbox' }, avatar(state.user.display_name), h('div', { class: 'grow' }, h('b', {}, state.user.display_name), h('small', {}, '@' + state.user.username))),
         h('div', { class: 'row gap' },
@@ -58,12 +58,12 @@ function shell() {
     stage,
     h('a', { class: 'fab', href: '#/dashboard', 'aria-label': 'Quick add', onclick: () => setTimeout(() => document.querySelector('.ai input')?.focus(), 350) }, icon('plus', 26)),
     h('nav', { class: 'bottom' }, MOBILE.map((k) => link(k, ROUTES[k], null)),
-      h('a', { href: '#', class: 'more-btn', onclick: (e) => { e.preventDefault(); openMore(); } }, h('span', { class: 'ico' }, icon('menu', 22)), h('span', {}, 'More'), (state.pending_loans + state.bills_due) ? h('span', { class: 'badge dot' }, state.pending_loans + state.bills_due) : null))));
+      h('a', { href: '#', class: 'more-btn', onclick: (e) => { e.preventDefault(); openMore(); } }, h('span', { class: 'ico' }, icon('menu', 22)), h('span', {}, 'More'), (state.pending_loans + state.bills_due + state.unread) ? h('span', { class: 'badge dot' }, state.pending_loans + state.bills_due + state.unread) : null))));
 }
 
 function openMore() {
   const m = modal('More', h('div', { class: 'more-grid' },
-    MORE.filter((k) => k !== 'admin' || state.user.role === 'admin').map((k) => h('a', { class: 'more-item', href: '#/' + k, onclick: () => m.close() }, h('span', { class: 'ico' }, icon(ROUTES[k][0], 24)), ROUTES[k][1], k === 'loans' && state.pending_loans ? h('span', { class: 'badge' }, state.pending_loans) : k === 'bills' && state.bills_due ? h('span', { class: 'badge' }, state.bills_due) : null)),
+    MORE.filter((k) => k !== 'admin' || state.user.role === 'admin').map((k) => h('a', { class: 'more-item', href: '#/' + k, onclick: () => m.close() }, h('span', { class: 'ico' }, icon(ROUTES[k][0], 24)), ROUTES[k][1], k === 'loans' && state.pending_loans ? h('span', { class: 'badge' }, state.pending_loans) : k === 'bills' && state.bills_due ? h('span', { class: 'badge' }, state.bills_due) : k === 'inbox' && state.unread ? h('span', { class: 'badge' }, state.unread) : null)),
     h('button', { class: 'more-item', onclick: () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark') }, h('span', { class: 'ico' }, icon('moon', 24)), 'Theme'),
     h('button', { class: 'more-item', onclick: async () => { await post('/logout'); location.hash = ''; location.reload(); } }, h('span', { class: 'ico' }, icon('logout', 24)), 'Sign out')));
 }

@@ -27,7 +27,7 @@ export async function currentUser(env, req, url) {
   if (!token || token.length > 100) return null;
   const h = await sha256Hex(token);
   const row = await env.DB.prepare(
-    `SELECT u.id,u.username,u.display_name,u.role,u.must_change,u.disabled,u.base_currency,s.expires_at,s.token_hash
+    `SELECT u.id,u.username,u.display_name,u.role,u.must_change,u.disabled,u.base_currency,u.email,u.digest_monthly,u.notify_push,s.expires_at,s.token_hash
        FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?`).bind(h).first();
   if (!row || row.expires_at < now() || row.disabled) return null;
   return row;
