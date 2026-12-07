@@ -325,3 +325,6 @@ CREATE TABLE ext_loan_payments (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX idx_xlp_loan ON ext_loan_payments(loan_id);
+
+-- Credit card limit (minor units); balance stays negative = amount owed.
+ALTER TABLE accounts ADD COLUMN credit_limit INTEGER;

@@ -129,8 +129,9 @@ export function parseAccounts(raw, opts) {
     const low = name.toLowerCase(); const type = /\bcash\b/.test(low) ? 'cash' : /\b(card|credit)\b/.test(low) ? 'card' : /\bwallet\b/.test(low) ? 'wallet' : /\bsaving/.test(low) ? 'savings' : 'bank';
     ctxCur = ctxCur || (/\b(lkr|usd|aed|eur|gbp|inr)\b/i.test(seg) ? base.currency : null);
     // a credit card's number is what you OWE (stored as a negative balance); a stated limit is not a balance
-    const balance = type === 'card' ? (/\blimit\b/i.test(seg) ? 0 : -Math.abs(base.amount)) : base.amount;
-    out.push({ name, type, currency: base.currency, explicitCur: /\b(lkr|usd|aed|eur|gbp|inr|rs)\b/i.test(seg), balance });
+    const isLimit = type === 'card' && /\blimit\b/i.test(seg);
+    const balance = type === 'card' ? (isLimit ? null : -Math.abs(base.amount)) : base.amount;
+    out.push({ name, type, currency: base.currency, explicitCur: /\b(lkr|usd|aed|eur|gbp|inr|rs)\b/i.test(seg), balance, ...(isLimit ? { limit: base.amount } : {}) });
   }
   for (const a of out) if (!a.explicitCur && ctxCur) a.currency = ctxCur;
   return out.map(({ explicitCur, ...a }) => a);

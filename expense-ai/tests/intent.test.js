@@ -65,5 +65,11 @@ test('credit cards store what you owe as a negative balance', () => {
   const o = { today: '2026-12-09', defaultCurrency: 'LKR' };
   const a = parseAccounts('Sampath credit card 200000 lkr, HNB credit card 98000lkr', o);
   assert.deepEqual(a.map((x) => [x.name, x.type, x.balance]), [['Sampath Credit Card', 'card', -200000], ['HNB Credit Card', 'card', -98000]]);
-  assert.equal(parseAccounts('HNB credit card limit 98000', o)[0].balance, 0);
+  assert.equal(parseAccounts('HNB credit card limit 98000', o)[0].balance, null);
+});
+
+test('credit card limits', () => {
+  const o = { today: '2026-12-09', defaultCurrency: 'LKR' };
+  const a = parseAccounts('add Sampath credit card limit 200000 lkr, HNB credit card limit 98000lkr', o);
+  assert.deepEqual(a.map((x) => [x.name, x.balance, x.limit]), [['Sampath Credit Card', null, 200000], ['HNB Credit Card', null, 98000]]);
 });

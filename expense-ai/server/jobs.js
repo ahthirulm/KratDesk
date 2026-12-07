@@ -2,7 +2,7 @@
 // Everything is idempotent: notifications are keyed, autopay advances next_due, so a double run changes nothing.
 import { getRates } from './fx.js';
 import { notify } from './notify.js';
-import { spendRows, buildReport } from './data.js';
+import { spendRows, buildReport, accountList } from './data.js';
 import { narrate } from './ai.js';
 import { runAutopay } from './routes/bills.js';
 import { ruleInsights } from '../shared/insights.js';
@@ -43,6 +43,11 @@ export async function runDaily(env, { mailer = null, t = new Date().toISOString(
         const what = owe ? `Repay ${l.who}` : `${l.who} owes you`; const when = d < 0 ? `was due ${-d} day(s) ago` : d === 0 ? 'is due today' : `is due in ${d} day(s) (${l.due_date})`;
         if (d < 0 && d < -7) continue;
         await send(u, { kind: 'loan', title: `${what}: ${amt}`, body: `${owe ? 'Your repayment' : 'Repayment'} ${when}.`, url: '/#/loans', key: `loan:${l.k}${l.id}:${l.due_date}:${d < 0 ? 'od' + t : d === 0 ? 'today' : 'soon'}` });
+      }
+      // ---- credit cards near their limit
+      for (const a of (await accountList(env, u, rates)).filter((x) => x.type === 'card' && x.credit_limit && !x.archived)) {
+        const used = Math.max(-a.balance, 0), pct = used / a.credit_limit, lvl = pct >= 1 ? 100 : pct >= 0.8 ? 80 : 0; if (!lvl) continue;
+        await send(u, { kind: 'card', title: lvl === 100 ? `${a.name}: limit reached` : `${a.name}: ${Math.round(pct * 100)}% of limit used`, body: `You owe ${fmt(used, a.currency)} of ${fmt(a.credit_limit, a.currency)}. Available: ${fmt(Math.max(a.credit_limit - used, 0), a.currency)}.`, url: '/#/accounts', key: `card:${a.id}:${t.slice(0, 7)}:${lvl}` });
       }
       // ---- personal budgets (80% / 100%)
       const month = t.slice(0, 7), { results: budgets } = await env.DB.prepare('SELECT category,amount FROM budgets WHERE user_id=?').bind(u.id).all();

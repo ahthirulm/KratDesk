@@ -181,14 +181,15 @@ export const accountRoutes = {
     const opening = Math.round(Number(body.opening_balance || 0) * 100);
     if (!Number.isFinite(opening) || Math.abs(opening) > 1e13) throw bad('Invalid opening balance');
     const color = /^#[0-9a-f]{6}$/i.test(body.color || '') ? body.color : '#6366f1';
+    const limit = type === 'card' && Number(body.credit_limit) > 0 ? Math.round(Number(body.credit_limit) * 100) : null;
     if (body.id) {
-      const r = await env.DB.prepare('UPDATE accounts SET name=?,type=?,opening_balance=?,color=?,archived=? WHERE id=? AND user_id=?')
-        .bind(str(body.name, 'Name', { min: 1, max: 60 }), type, opening, color, body.archived ? 1 : 0, body.id, user.id).run();
+      const r = await env.DB.prepare('UPDATE accounts SET name=?,type=?,opening_balance=?,color=?,archived=?,credit_limit=? WHERE id=? AND user_id=?')
+        .bind(str(body.name, 'Name', { min: 1, max: 60 }), type, opening, color, body.archived ? 1 : 0, limit, body.id, user.id).run();
       if (!r.meta.changes) throw notFound(); return json({ ok: true });
     }
     const id = uid();
-    await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at) VALUES(?,?,?,?,?,?,?,?)')
-      .bind(id, user.id, str(body.name, 'Name', { min: 1, max: 60 }), type, cur, opening, color, now()).run();
+    await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at,credit_limit) VALUES(?,?,?,?,?,?,?,?,?)')
+      .bind(id, user.id, str(body.name, 'Name', { min: 1, max: 60 }), type, cur, opening, color, now(), limit).run();
     return json({ id });
   },
   // create-or-set: an existing account with the same name gets its balance corrected, otherwise a new account is made
@@ -196,12 +197,13 @@ export const accountRoutes = {
     const items = (Array.isArray(body.items) ? body.items : []).slice(0, 10); if (!items.length) throw bad('Nothing to add');
     const { rates } = await getRates(env); const existing = await accountList(env, user, rates); const done = [];
     for (const it of items) {
-      const name = str(it.name, 'Name', { min: 1, max: 60 }), bal = Math.round(Number(it.balance) * 100); if (!Number.isFinite(bal) || Math.abs(bal) > 1e13) throw bad('Invalid balance');
+      const name = str(it.name, 'Name', { min: 1, max: 60 }), hasBal = it.balance != null, bal = hasBal ? Math.round(Number(it.balance) * 100) : 0; if (!Number.isFinite(bal) || Math.abs(bal) > 1e13) throw bad('Invalid balance');
+      const lim = Number(it.limit) > 0 ? Math.round(Number(it.limit) * 100) : null;
       const hit = existing.find((a) => a.name.toLowerCase() === name.toLowerCase() && !a.archived);
-      if (hit) { await env.DB.prepare('UPDATE accounts SET opening_balance=opening_balance+? WHERE id=? AND user_id=?').bind(bal - hit.balance, hit.id, user.id).run(); done.push({ name: hit.name, action: 'updated' }); }
+      if (hit) { await env.DB.prepare('UPDATE accounts SET opening_balance=opening_balance+?,credit_limit=COALESCE(?,credit_limit) WHERE id=? AND user_id=?').bind(hasBal ? bal - hit.balance : 0, lim, hit.id, user.id).run(); done.push({ name: hit.name, action: 'updated' }); }
       else {
         const type = ['bank', 'cash', 'card', 'wallet', 'savings'].includes(it.type) ? it.type : 'bank';
-        await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(uid(), user.id, name, type, isCurrency(it.currency) ? it.currency : user.base_currency, bal, '#6366f1', now()).run();
+        await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at,credit_limit) VALUES(?,?,?,?,?,?,?,?,?)').bind(uid(), user.id, name, type, isCurrency(it.currency) ? it.currency : user.base_currency, bal, '#6366f1', now(), type === 'card' ? lim : null).run();
         done.push({ name, action: 'created' });
       }
     }
