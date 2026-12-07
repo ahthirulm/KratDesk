@@ -4,6 +4,7 @@
 import { json, str } from '../util.js';
 import { detectIntent, parseBill, parseLoan, parseSplit, parseTransfer, parseSaving } from '../../shared/intent.js';
 import { getCategories } from '../data.js';
+import { guessCategory } from '../../shared/parse.js';
 import { expenseRoutes } from './expenses.js';
 import { today } from './core.js';
 
@@ -66,7 +67,17 @@ export const smartRoutes = {
       const { results: found } = toks.length ? await env.DB.prepare(`SELECT id,username,display_name FROM users WHERE disabled=0 AND id<>? AND username IN (${toks.map(() => '?').join(',')})`).bind(user.id, ...toks).all() : { results: [] };
       let who = found.find((u) => u.username === p.who) || (found.length === 1 ? found[0] : null);
       if (!who) { const m = (await mates(env, user)).filter((x) => p.tokens.some((tk) => sameName(x, tk))); if (m.length) who = m[0]; }
-      if (!who) return clarify('I couldn’t find that person. Loans are between members with an account here — use their exact username, e.g. “lent kamal 5000”.');
+      if (!who && p.direction === 'borrowed' && /\b(paid|pay|bought|for)\b/i.test(text)) {
+        // lender has no account here: still record what was bought, with a "repay later" note
+        const name = (p.who || '').replace(/^./, (c) => c.toUpperCase()) || 'someone';
+        const what = (/\b(?:paid for|bought|for|at)\s+(.+?)(?:[.,;]|\s+so\b|\s+and\b|$)/i.exec(text)?.[1] || 'Borrowed expense').replace(/\s+/g, ' ').trim().slice(0, 60);
+        const title = what.charAt(0).toUpperCase() + what.slice(1);
+        const cats = await getCategories(env, user.id); const g = guessCategory(title, 'expense');
+        const category = cats.some((c) => c.name === g) ? g : 'Other';
+        return confirm('expense', 'Record expense (to repay later)', [['Expense', title], ['Amount', fmt(Math.round(p.amount * 100), p.currency)], ['Category', category], ['Date', p.date], ['Note', `Borrowed from ${name} — repay later`], ['Tip', `${name} has no account here, so this is tracked as a note. Ask the admin to create an account for them to track the loan properly.`]],
+          '/expenses', { title, amount: p.amount, currency: p.currency, date: p.date, category, kind: 'expense', note: `Borrowed from ${name} — repay later` });
+      }
+      if (!who) return clarify('I couldn’t find that person. Loans are between members with an account here — use their exact username, e.g. “lent kamal 5000”. Not a member yet? Ask the admin to create their account.');
       return confirm('loan', p.direction === 'lent' ? `Lend to ${who.display_name}` : `Borrow from ${who.display_name}`,
         [['Direction', p.direction === 'lent' ? 'You lent' : 'You borrowed'], ['Person', `${who.display_name} (@${who.username})`], ['Amount', fmt(Math.round(p.amount * 100), p.currency)], ['Date', p.date], ['Note', `${who.display_name} must accept before it counts`]],
         '/loans', { username: who.username, direction: p.direction, amount: p.amount, currency: p.currency, date: p.date });
