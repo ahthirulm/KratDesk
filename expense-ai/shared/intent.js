@@ -7,6 +7,7 @@ export function detectIntent(raw) {
   const t = raw.trim().toLowerCase();
   if (/\?\s*$/.test(t) || /^(how|what|which|when|where|who|show|list|total|average|compare|did i|do i|am i|can i)\b/.test(t)) return 'question';
   if (/\btransfer(?:red)?\b/.test(t) && /\bfrom\b/.test(t) && /\bto\b/.test(t)) return 'transfer';
+  if (/\b(repaid|repay|paid back|returned|gave back|settled)\b|\bpaid \w+ back\b|\b\w+ (paid|returned|repaid) me\b/.test(t) && !/\bsplit\b/.test(t)) return 'repay';
   if (/\b(lent|lend|loaned|borrowed|borrow)\b/.test(t)) return 'loan';
   if (/\bsplit\b|\bshare\b.*\bwith\b/.test(t)) return 'group';
   if (/\b(save|saved|saving|deposit|deposited|contribute|contributed|put|add)\b.*\b(to|into|towards|for|in)\b/.test(t)) return 'goal?';       // confirmed only if a goal name matches
@@ -79,3 +80,11 @@ export function parseSaving(raw, opts) {
   return { amount: base.amount, currency: base.currency, date: base.date, text: raw.toLowerCase() };
 }
 export { isDate };
+
+/** "repaid anees 300", "paid anees back", "anees paid me 200 back" -> { amount|null, currency, date, tokens, incoming } */
+export function parseRepay(raw, opts) {
+  const t = raw.toLowerCase(); const base = parseOne(raw, opts);
+  const stop = new Set(['repaid', 'repay', 'paid', 'back', 'returned', 'gave', 'settled', 'the', 'and', 'loan', 'money', 'today', 'yesterday', 'for', 'from', 'with', 'full', 'some', 'rest']);
+  const tokens = [...new Set((t.match(/@?[a-z][a-z0-9._-]{2,31}/g) || []).map((x) => x.replace(/^@/, '')).filter((x) => !stop.has(x) && !/^(lkr|usd|aed|eur|gbp|inr|rs)$/.test(x)))];
+  return { amount: base ? base.amount : null, currency: base ? base.currency : null, date: base ? base.date : opts.today, tokens, incoming: /\b\w+ (paid|returned|repaid) me\b/.test(t) };
+}

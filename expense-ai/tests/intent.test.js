@@ -29,3 +29,11 @@ test('loan / split / transfer extraction', () => {
   const s = parseSplit('split dinner 6000 with amma and bob', o); assert.deepEqual([s.title, s.amount, s.tokens], ['Dinner', 6000, ['amma', 'bob']]);
   const t = parseTransfer('transfer 20000 from boc savings to cash', o); assert.deepEqual([t.amount, t.from, t.to], [20000, 'boc savings', 'cash']);
 });
+
+import { parseRepay } from '../shared/intent.js';
+test('repay intent', () => {
+  const o = { today: '2026-12-09', defaultCurrency: 'LKR' };
+  assert.equal(detectIntent('paid anees back 300 AED'), 'repay'); assert.equal(detectIntent('anees paid me 200'), 'repay'); assert.equal(detectIntent('borrowed 500 from anees'), 'loan');
+  const r = parseRepay('paid anees back 300 AED', o); assert.deepEqual([r.amount, r.currency, r.tokens, r.incoming], [300, 'AED', ['anees'], false]);
+  assert.equal(parseRepay('anees paid me 200', o).incoming, true);
+});
