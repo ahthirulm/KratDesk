@@ -82,8 +82,8 @@ export const smartRoutes = {
       if (!who) {
         // lender/borrower has no account here: track it privately as a contact loan (no account needed)
         const name = (p.who || '').replace(/^./, (c) => c.toUpperCase()); if (!name) return clarify('Who is it with? e.g. “borrowed 500 from Anees”.');
-        const lines = [['Direction', p.direction === 'lent' ? 'You lent' : 'You borrowed'], ['Person', `${name} (no account needed)`], ['Amount', fmt(Math.round(p.amount * 100), p.currency)], ['Date', p.date]];
-        const body = { person: name, direction: p.direction, amount: p.amount, currency: p.currency, date: p.date };
+        const lines = [['Direction', p.direction === 'lent' ? 'You lent' : 'You borrowed'], ['Person', `${name} (no account needed)`], ['Amount', fmt(Math.round(p.amount * 100), p.currency)], ['Date', p.date], ...(p.due_date ? [['Repay by', `${p.due_date} (you’ll get reminders)`]] : [])];
+        const body = { person: name, direction: p.direction, amount: p.amount, currency: p.currency, date: p.date, due_date: p.due_date };
         if (p.direction === 'borrowed' && /\b(paid|pay|bought|for)\b/i.test(text)) {
           const what = (/\b(?:paid for|bought|for|at)\s+(.+?)(?:[.,;]|\s+so\b|\s+and\b|$)/i.exec(text)?.[1] || '').replace(/\s+/g, ' ').trim().slice(0, 60);
           if (what) {
@@ -95,7 +95,7 @@ export const smartRoutes = {
       }
       return confirm('loan', p.direction === 'lent' ? `Lend to ${who.display_name}` : `Borrow from ${who.display_name}`,
         [['Direction', p.direction === 'lent' ? 'You lent' : 'You borrowed'], ['Person', `${who.display_name} (@${who.username})`], ['Amount', fmt(Math.round(p.amount * 100), p.currency)], ['Date', p.date], ['Note', `${who.display_name} must accept before it counts`]],
-        '/loans', { username: who.username, direction: p.direction, amount: p.amount, currency: p.currency, date: p.date });
+        '/loans', { username: who.username, direction: p.direction, amount: p.amount, currency: p.currency, date: p.date, due_date: p.due_date });
     }
 
     if (intent === 'group') {

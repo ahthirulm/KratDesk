@@ -1,7 +1,7 @@
 // Deterministic intent detection + field extraction for the "type anything" bar.
 // Pure functions (no I/O) so they are fully unit-tested. Server resolves names -> real records.
 import { parseOne, findDate, guessCategory } from './parse.js';
-import { addDays, isDate } from './money.js';
+import { addDays, addMonths, isDate } from './money.js';
 
 export function detectIntent(raw) {
   const t = raw.trim().toLowerCase();
@@ -47,13 +47,37 @@ export function parseBill(raw, { today, defaultCurrency }) {
 }
 
 /** "lent kamal 5000", "borrowed 2000 from amma" -> {direction, who, rest} */
+/** Forward-looking due date: "next month", "in 2 weeks", "end of month", "by the 15th", "by 20 jan", "tomorrow", "next friday". */
+const MON = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+export function parseDue(raw, today) {
+  const t = raw; let m; const r = (d) => ({ date: d, span: [m.index, m.index + m[0].length] });
+  if ((m = /\b(?:by|on|before|until)\s+(\d{4}-\d{2}-\d{2})\b/i.exec(t)) && isDate(m[1])) return r(m[1]);
+  if ((m = /\b(?:in|after)\s+(\d{1,3})\s*(day|week|month)s?\b/i.exec(t))) { const n = +m[1]; return r(m[2].toLowerCase() === 'day' ? addDays(today, n) : m[2].toLowerCase() === 'week' ? addDays(today, 7 * n) : addMonths(today, n)); }
+  if ((m = /\bnext month\b/i.exec(t))) return r(addMonths(today, 1));
+  if ((m = /\bnext week\b/i.exec(t))) return r(addDays(today, 7));
+  if ((m = /\b(?:end of|by the end of|by end of)\s+(?:the\s+|this\s+)?month\b/i.exec(t))) { const [y, mo] = today.split('-').map(Number); return r(new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10)); }
+  if ((m = /\b(?:(?:pay|repay|return|back|due)\s+)?tomorrow\b/i.exec(t)) && /(pay|repay|return|due|back)/i.test(t)) return r(addDays(today, 1));
+  if ((m = /\b(?:by|on|before|until)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)\b(?!\s*(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i.exec(t))) {
+    const [y, mo, td] = today.split('-').map(Number); let yy = y, mm = mo; const d = +m[1]; if (d <= td) { mm++; if (mm > 12) { mm = 1; yy++; } }
+    const last = new Date(Date.UTC(yy, mm, 0)).getUTCDate(); return r(`${yy}-${String(mm).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`);
+  }
+  const fwd = (d, mi) => { let y = +today.slice(0, 4); let s = `${y}-${String(mi + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`; if (s < today) { y++; s = `${y}-${String(mi + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`; } return isDate(s) ? s : null; };
+  const mon = MON.join('|');
+  if ((m = new RegExp(`\\b(?:by|on|before|until)\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${mon})[a-z]*\\b`, 'i').exec(t))) { const d = fwd(+m[1], MON.indexOf(m[2].toLowerCase())); if (d) return r(d); }
+  if ((m = new RegExp(`\\b(?:by|on|before|until)\\s+(${mon})[a-z]*\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, 'i').exec(t))) { const d = fwd(+m[2], MON.indexOf(m[1].toLowerCase())); if (d) return r(d); }
+  if ((m = /\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.exec(t))) { const w = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].indexOf(m[1].toLowerCase()); const cur = new Date(today + 'T00:00:00Z').getUTCDay(); return r(addDays(today, ((w - cur + 7) % 7) || 7)); }
+  return null;
+}
+
 export function parseLoan(raw, opts) {
-  const t = raw.trim();
+  const due = parseDue(raw, opts.today);
+  const text = due ? (raw.slice(0, due.span[0]) + ' ' + raw.slice(due.span[1])).replace(/\s+/g, ' ') : raw;   // the due phrase must not become the loan date
+  const t = text.trim();
   const direction = /\b(borrowed|borrow)\b/i.test(t) ? 'borrowed' : 'lent';
-  const base = parseOne(raw, opts); if (!base) return null;
+  const base = parseOne(text, opts); if (!base) return null;
   const nameMatch = /\b(?:to|from)\s+@?([a-z0-9._-]{3,32})\b/i.exec(t) || /\b(?:lent|lend|loaned|borrowed)\s+@?([a-z][a-z0-9._-]{2,31})\b/i.exec(t);
   const tokens = [...new Set((t.toLowerCase().match(/@?[a-z0-9][a-z0-9._-]{2,31}/g) || []).map((x) => x.replace(/^@/, '')))];
-  return { direction, amount: base.amount, currency: base.currency, date: base.date, who: nameMatch ? nameMatch[1].toLowerCase() : null, tokens, note: null };
+  return { direction, amount: base.amount, currency: base.currency, date: base.date, due_date: due ? due.date : null, who: nameMatch ? nameMatch[1].toLowerCase() : null, tokens, note: null };
 }
 
 /** "split dinner 6000 with amma and bob in family" */

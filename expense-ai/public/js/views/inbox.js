@@ -2,7 +2,7 @@ import { h, state, empty, icon, clear } from '../ui.js';
 import { get, post, del, attempt } from '../api.js';
 import { refresh, loadState } from '../main.js';
 
-const ICON = { bill: '📅', budget: '🎯', group_budget: '👥', digest: '✨', test: '🔔' };
+const ICON = { bill: '📅', loan: '🤝', budget: '🎯', group_budget: '👥', digest: '✨', test: '🔔' };
 const when = (t) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export async function render() {
   const { items, unread } = await get('/inbox');

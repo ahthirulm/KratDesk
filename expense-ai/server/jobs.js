@@ -32,6 +32,18 @@ export async function runDaily(env, { mailer = null, t = new Date().toISOString(
         else if (d === 0) await send(u, { kind: 'bill', title: `Due today: ${b.title}`, body: `${amt} is due today.`, url: '/#/bills', key: `bill:${b.id}:${b.next_due}:today` });
         else await send(u, { kind: 'bill', title: `Coming up: ${b.title}`, body: `${amt} is due in ${d} day(s) (${b.next_due}).`, url: '/#/bills', key: `bill:${b.id}:${b.next_due}:soon` });
       }
+      // ---- loans with a repay-by date (private contact loans + member loans), reminded 3 days ahead
+      const { results: loans } = await env.DB.prepare(`
+        SELECT 'x' k,id,person who,direction,amount-(SELECT COALESCE(SUM(amount),0) FROM ext_loan_payments WHERE loan_id=ext_loans.id) remaining,currency,due_date FROM ext_loans WHERE user_id=?1 AND due_date IS NOT NULL AND due_date<=date(?2,'+3 days')
+        UNION ALL
+        SELECT 'm',l.id,CASE WHEN l.lender_id=?1 THEN bu.display_name ELSE lu.display_name END,CASE WHEN l.lender_id=?1 THEN 'lent' ELSE 'borrowed' END,l.amount-(SELECT COALESCE(SUM(amount),0) FROM loan_payments WHERE loan_id=l.id) AS remaining,l.currency,l.due_date
+          FROM loans l JOIN users lu ON lu.id=l.lender_id JOIN users bu ON bu.id=l.borrower_id WHERE l.status='active' AND (l.lender_id=?1 OR l.borrower_id=?1) AND l.due_date IS NOT NULL AND l.due_date<=date(?2,'+3 days')`).bind(u.id, t).all();
+      for (const l of loans) {
+        if (l.remaining <= 0) continue; const d = dd(t, l.due_date), amt = fmt(l.remaining, l.currency), owe = l.direction === 'borrowed';
+        const what = owe ? `Repay ${l.who}` : `${l.who} owes you`; const when = d < 0 ? `was due ${-d} day(s) ago` : d === 0 ? 'is due today' : `is due in ${d} day(s) (${l.due_date})`;
+        if (d < 0 && d < -7) continue;
+        await send(u, { kind: 'loan', title: `${what}: ${amt}`, body: `${owe ? 'Your repayment' : 'Repayment'} ${when}.`, url: '/#/loans', key: `loan:${l.k}${l.id}:${l.due_date}:${d < 0 ? 'od' + t : d === 0 ? 'today' : 'soon'}` });
+      }
       // ---- personal budgets (80% / 100%)
       const month = t.slice(0, 7), { results: budgets } = await env.DB.prepare('SELECT category,amount FROM budgets WHERE user_id=?').bind(u.id).all();
       if (budgets.length) {

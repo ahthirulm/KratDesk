@@ -37,3 +37,16 @@ test('repay intent', () => {
   const r = parseRepay('paid anees back 300 AED', o); assert.deepEqual([r.amount, r.currency, r.tokens, r.incoming], [300, 'AED', ['anees'], false]);
   assert.equal(parseRepay('anees paid me 200', o).incoming, true);
 });
+
+import { parseDue } from '../shared/intent.js';
+test('loan due dates are forward-looking and do not become the loan date', () => {
+  const o = { today: '2026-12-09', defaultCurrency: 'LKR' };
+  const l = parseLoan('borrowed 150000lkr from azab and need to pay next month', o);
+  assert.deepEqual([l.amount, l.currency, l.date, l.due_date, l.who], [150000, 'LKR', '2026-12-09', '2027-01-09', 'azab']);
+  assert.equal(parseLoan('borrowed 500 from nimal, pay tomorrow', o).due_date, '2026-12-10');
+  assert.equal(parseLoan('lent 500 to nimal, he will pay by the 15th', o).due_date, '2026-12-15');
+  assert.equal(parseDue('pay by 20 jan', o.today).date, '2027-01-20');
+  assert.equal(parseDue('in 2 weeks', o.today).date, '2026-12-23');
+  assert.equal(parseDue('end of the month', o.today).date, '2026-12-31');
+  assert.equal(parseLoan('borrowed 940 AED from anees 3 days ago', o).due_date, null);
+});
