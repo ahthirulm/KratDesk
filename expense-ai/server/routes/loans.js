@@ -1,0 +1,62 @@
+import { bad, forbidden, notFound, json, str, uid, now, amountMinor } from '../util.js';
+import { isCurrency } from '../../shared/currencies.js';
+import { isDate } from '../../shared/money.js';
+
+async function mine(env, id, userId) {
+  const l = await env.DB.prepare('SELECT * FROM loans WHERE id=? AND (lender_id=? OR borrower_id=?)').bind(id, userId, userId).first();
+  if (!l) throw notFound('Loan not found'); return l;
+}
+const paidOf = async (env, id) => (await env.DB.prepare('SELECT COALESCE(SUM(amount),0) s FROM loan_payments WHERE loan_id=?').bind(id).first()).s;
+
+export const loanRoutes = {
+  'GET /loans': async ({ env, user }) => {
+    const { results } = await env.DB.prepare(
+      `SELECT l.*, lu.display_name lender_name, lu.username lender_username, bu.display_name borrower_name, bu.username borrower_username
+         FROM loans l JOIN users lu ON lu.id=l.lender_id JOIN users bu ON bu.id=l.borrower_id
+        WHERE l.lender_id=? OR l.borrower_id=? ORDER BY l.date DESC,l.created_at DESC LIMIT 300`).bind(user.id, user.id).all();
+    const ids = results.map((r) => r.id);
+    const pays = ids.length ? (await env.DB.prepare(`SELECT * FROM loan_payments WHERE loan_id IN (${ids.map(() => '?').join(',')}) ORDER BY date DESC,created_at DESC`).bind(...ids).all()).results : [];
+    const loans = results.map((l) => {
+      const p = pays.filter((x) => x.loan_id === l.id); const paid = p.reduce((a, x) => a + x.amount, 0);
+      const iLend = l.lender_id === user.id;
+      return { ...l, direction: iLend ? 'lent' : 'borrowed', counterparty: iLend ? l.borrower_name : l.lender_name, counterparty_username: iLend ? l.borrower_username : l.lender_username,
+        paid, outstanding: l.amount - paid, settled: paid >= l.amount, needs_my_approval: l.status === 'pending' && l.created_by !== user.id, payments: p };
+    });
+    const totals = {};
+    for (const l of loans) if (l.status === 'active' && !l.settled) { const t = (totals[l.currency] ||= { lent: 0, borrowed: 0 }); t[l.direction] += l.outstanding; }
+    return json({ loans, totals });
+  },
+  'POST /loans': async ({ env, user, body }) => {
+    const other = await env.DB.prepare('SELECT id FROM users WHERE username=? AND disabled=0 AND id<>?').bind(str(body.username, 'Username', { min: 3, max: 32 }).toLowerCase(), user.id).first();
+    if (!other) throw notFound('No other user with that username');
+    if (!isDate(body.date)) throw bad('Invalid date'); if (body.due_date && !isDate(body.due_date)) throw bad('Invalid due date');
+    const lent = body.direction !== 'borrowed';
+    await env.DB.prepare('INSERT INTO loans(id,lender_id,borrower_id,amount,currency,note,date,due_date,status,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(uid(), lent ? user.id : other.id, lent ? other.id : user.id, amountMinor(body.amount), isCurrency(body.currency) ? body.currency : user.base_currency,
+        str(body.note, 'Note', { max: 300, optional: true }), body.date, body.due_date || null, 'pending', user.id, now()).run();
+    return json({ ok: true });
+  },
+  // the other person confirms the loan is real before it counts
+  'POST /loans/:id/accept': async ({ env, user, params }) => {
+    const l = await mine(env, params.id, user.id); if (l.created_by === user.id || l.status !== 'pending') throw forbidden('Only the other person can accept');
+    await env.DB.prepare("UPDATE loans SET status='active' WHERE id=?").bind(l.id).run(); return json({ ok: true });
+  },
+  'DELETE /loans/:id': async ({ env, user, params }) => {
+    const l = await mine(env, params.id, user.id); if (l.status !== 'pending') throw bad('Only unconfirmed loans can be removed. Record a payment (or forgiveness) instead.');
+    await env.DB.prepare('DELETE FROM loans WHERE id=?').bind(l.id).run(); return json({ ok: true });
+  },
+  'POST /loans/:id/payments': async ({ env, user, params, body }) => {
+    const l = await mine(env, params.id, user.id); if (l.status !== 'active') throw bad('Loan is not confirmed yet');
+    if (!isDate(body.date)) throw bad('Invalid date');
+    const amt = amountMinor(body.amount), left = l.amount - (await paidOf(env, l.id));
+    if (amt > left) throw bad('That is more than the outstanding balance');
+    await env.DB.prepare('INSERT INTO loan_payments(id,loan_id,amount,date,note,created_by,created_at) VALUES(?,?,?,?,?,?,?)')
+      .bind(uid(), l.id, amt, body.date, str(body.note, 'Note', { max: 200, optional: true }), user.id, now()).run(); return json({ ok: true });
+  },
+  'DELETE /loans/:id/payments/:pid': async ({ env, user, params }) => {
+    const l = await mine(env, params.id, user.id);
+    const p = await env.DB.prepare('SELECT created_by FROM loan_payments WHERE id=? AND loan_id=?').bind(params.pid, l.id).first(); if (!p) throw notFound();
+    if (p.created_by !== user.id) throw forbidden('Only the person who recorded a payment can remove it');
+    await env.DB.prepare('DELETE FROM loan_payments WHERE id=?').bind(params.pid).run(); return json({ ok: true });
+  },
+};

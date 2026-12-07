@@ -1,0 +1,16 @@
+{
+  "name": "spendwise-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev public --d1=DB --ai=AI --binding APP_SECRET=dev-secret-change-me SETUP_TOKEN=dev-setup",
+    "db:local": "wrangler d1 migrations apply spendwise --local",
+    "db:remote": "wrangler d1 migrations apply spendwise --remote",
+    "deploy": "wrangler pages deploy public --project-name spendwise",
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

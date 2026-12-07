@@ -1,0 +1,15 @@
+name = "spendwise"
+compatibility_date = "2025-06-01"
+pages_build_output_dir = "public"
+
+# Free D1 database. Create it with:  npx wrangler d1 create spendwise
+# then paste the printed database_id below.
+[[d1_databases]]
+binding = "DB"
+database_name = "spendwise"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Workers AI (free daily allowance) – used to understand "bought shoes 25000LKR today"
+[ai]
+binding = "AI"
