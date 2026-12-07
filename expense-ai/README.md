@@ -32,7 +32,17 @@ Runs entirely on **Cloudflare’s free tier** (Pages + D1 + Workers AI). No buil
 * Honest limits: data is encrypted in transit and at rest by Cloudflare, but **not end-to-end encrypted** — whoever owns the Cloudflare account/database can technically read it. Don’t give database access to people you don’t trust. For an extra lock, put **Cloudflare Access** (free ≤ 50 users) in front of the domain.
 * AI privacy: text you type is sent only to Cloudflare Workers AI (your own account), not to a third party. Exchange rates come from the free `open.er-api.com` (no personal data sent).
 
-## Deploy (≈10 minutes, free)
+## Deploy without Git or the CLI (zip upload)
+`spendwise-upload.zip` (rebuild with `npm run build:zip`) contains the static app plus a bundled `_worker.js` API.
+1. Cloudflare dashboard → **Storage & databases → D1 → Create** a database named `spendwise` → open it → **Console** → paste the contents of `schema.sql` → Run.
+2. **Workers & Pages → Create → Pages → Upload assets** → name it `spendwise` → upload `spendwise-upload.zip` → Deploy.
+3. Project → **Settings → Bindings**: add **D1 database** (variable `DB` → `spendwise`) and **Workers AI** (variable `AI`).
+4. **Settings → Variables and secrets**: add secrets `APP_SECRET` (32+ random characters, never change later) and `SETUP_TOKEN` (any long random string).
+5. **Deployments → Retry/redeploy** so the bindings apply, then **Custom domains → `expense.scopule.com`**.
+6. Open the site, create the admin account with `SETUP_TOKEN`, then add family members from **Admin**.
+To update later, upload a fresh zip (the database and secrets are kept).
+
+## Deploy with the CLI (≈10 minutes, free)
 Prerequisites: a free Cloudflare account, Node 20+, and your domain on Cloudflare DNS (for `expense.scopule.com`).
 
 ```bash
