@@ -7,7 +7,7 @@ pages_build_output_dir = "public"
 [[d1_databases]]
 binding = "DB"
 database_name = "spendwise"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "458e4d81-eac7-49ae-88c3-2c32e2835d88"
 migrations_dir = "migrations"
 
 # Workers AI (free daily allowance) – used to understand "bought shoes 25000LKR today"

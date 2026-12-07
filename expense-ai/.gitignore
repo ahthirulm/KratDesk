@@ -4,3 +4,5 @@ node_modules/
 wrangler.local.toml
 dist/
 !*.sql
+server/assets.gen.js
+dist-embed/
