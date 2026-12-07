@@ -2,7 +2,7 @@
 // confirmation card whose `action` is just a call to an existing, fully validated endpoint.
 // Names are resolved ONLY against the signed-in user's own accounts, goals, groups and group-mates.
 import { json, str } from '../util.js';
-import { detectIntent, parseRepay, parseBill, parseLoan, parseSplit, parseTransfer, parseSaving } from '../../shared/intent.js';
+import { detectIntent, parseAccounts, parseRepay, parseBill, parseLoan, parseSplit, parseTransfer, parseSaving } from '../../shared/intent.js';
 import { getCategories } from '../data.js';
 import { guessCategory } from '../../shared/parse.js';
 import { expenseRoutes } from './expenses.js';
@@ -60,6 +60,13 @@ export const smartRoutes = {
       const from = find(p.from), to = find(p.to);
       if (!from || !to || from.id === to.id) return clarify(`I couldn't match both accounts. Your accounts: ${accs.map((a) => a.name).join(', ') || 'none yet'}.`);
       return confirm('transfer', 'Transfer between accounts', [['From', from.name], ['To', to.name], ['Amount', fmt(Math.round(p.amount * 100), from.currency)], ['Date', p.date]], '/transfers', { from_account: from.id, to_account: to.id, amount: p.amount, date: p.date });
+    }
+
+    if (intent === 'account') {
+      const items = parseAccounts(text, opts); if (!items.length) return clarify('Try: “add salary account balance 152,927.79 and saving account 10,000”.');
+      const { results: accs } = await env.DB.prepare('SELECT name FROM accounts WHERE user_id=? AND archived=0').bind(user.id).all();
+      const lines = items.map((i) => { const ex = accs.some((a) => a.name.toLowerCase() === i.name.toLowerCase()); return [ex ? `Set balance · ${i.name}` : `New ${i.type} account · ${i.name}`, fmt(Math.round(i.balance * 100), i.currency)]; });
+      return confirm('account', items.length > 1 ? 'Accounts' : lines[0][0].startsWith('Set') ? 'Update account balance' : 'Create account', lines, '/accounts/batch', { items });
     }
 
     if (intent === 'repay') {

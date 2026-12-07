@@ -95,7 +95,7 @@ function askBox() {
   } }, h('div', { class: 'row gap' }, q, h('button', { class: 'btn' }, 'Ask')), out);
 }
 
-const TYPE_ICON = { bill: '📅', goal: '🎯', transfer: '⇄', loan: '🤝', group: '👥' };
+const TYPE_ICON = { account: '🏦', bill: '📅', goal: '🎯', transfer: '⇄', loan: '🤝', group: '👥' };
 function confirmCard(r, done) {
   const m = modal(`${TYPE_ICON[r.type] || '✦'} ${r.title}`, h('div', {},
     h('div', { class: 'list' }, r.lines.map(([k, v]) => h('div', { class: 'item' }, h('div', { class: 'grow muted' }, k), h('div', { class: 'amt' }, v)))),

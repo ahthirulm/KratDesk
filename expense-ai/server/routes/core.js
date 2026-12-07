@@ -191,6 +191,22 @@ export const accountRoutes = {
       .bind(id, user.id, str(body.name, 'Name', { min: 1, max: 60 }), type, cur, opening, color, now()).run();
     return json({ id });
   },
+  // create-or-set: an existing account with the same name gets its balance corrected, otherwise a new account is made
+  'POST /accounts/batch': async ({ env, user, body }) => {
+    const items = (Array.isArray(body.items) ? body.items : []).slice(0, 10); if (!items.length) throw bad('Nothing to add');
+    const { rates } = await getRates(env); const existing = await accountList(env, user, rates); const done = [];
+    for (const it of items) {
+      const name = str(it.name, 'Name', { min: 1, max: 60 }), bal = Math.round(Number(it.balance) * 100); if (!Number.isFinite(bal) || Math.abs(bal) > 1e13) throw bad('Invalid balance');
+      const hit = existing.find((a) => a.name.toLowerCase() === name.toLowerCase() && !a.archived);
+      if (hit) { await env.DB.prepare('UPDATE accounts SET opening_balance=opening_balance+? WHERE id=? AND user_id=?').bind(bal - hit.balance, hit.id, user.id).run(); done.push({ name: hit.name, action: 'updated' }); }
+      else {
+        const type = ['bank', 'cash', 'card', 'wallet', 'savings'].includes(it.type) ? it.type : 'bank';
+        await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(uid(), user.id, name, type, isCurrency(it.currency) ? it.currency : user.base_currency, bal, '#6366f1', now()).run();
+        done.push({ name, action: 'created' });
+      }
+    }
+    return json({ done });
+  },
   'DELETE /accounts/:id': async ({ env, user, params }) => {
     await env.DB.batch([
       env.DB.prepare('UPDATE expenses SET account_id=NULL WHERE user_id=? AND account_id=?').bind(user.id, params.id),

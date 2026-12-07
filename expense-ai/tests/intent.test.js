@@ -50,3 +50,13 @@ test('loan due dates are forward-looking and do not become the loan date', () =>
   assert.equal(parseDue('end of the month', o.today).date, '2026-12-31');
   assert.equal(parseLoan('borrowed 940 AED from anees 3 days ago', o).due_date, null);
 });
+
+import { parseAccounts } from '../shared/intent.js';
+test('account intent', () => {
+  const o = { today: '2026-12-09', defaultCurrency: 'LKR' };
+  assert.equal(detectIntent('add salary account balance 152,927.79 and saving account 10000'), 'account');
+  assert.equal(detectIntent('transfer 20000 from salary account to cash'), 'transfer');
+  const a = parseAccounts('add salary account balance 152,927.79 and saving account 10000', o);
+  assert.deepEqual(a.map((x) => [x.name, x.type, x.currency, x.balance]), [['Salary Account', 'bank', 'LKR', 152927.79], ['Saving Account', 'savings', 'LKR', 10000]]);
+  assert.equal(parseAccounts('create cash account 5000', o)[0].type, 'cash');
+});
