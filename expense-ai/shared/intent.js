@@ -2,10 +2,12 @@
 // Pure functions (no I/O) so they are fully unit-tested. Server resolves names -> real records.
 import { parseOne, findDate, guessCategory } from './parse.js';
 import { addDays, addMonths, isDate } from './money.js';
+import { looksLikeSms } from './sms.js';
 
 export function detectIntent(raw) {
   const t = raw.trim().toLowerCase();
   if (/\?\s*$/.test(t) || /^(how|what|which|when|where|who|show|list|total|average|compare|did i|do i|am i|can i)\b/.test(t)) return 'question';
+  if (looksLikeSms(raw)) return 'sms';
   if (/\btransfer(?:red)?\b/.test(t) && /\bfrom\b/.test(t) && /\bto\b/.test(t)) return 'transfer';
   if (/\d/.test(t) && !/\b(transfer|from|paid|pay|bought|payment|bill|instal?lments?)\b/.test(t)
     && ((/\baccounts?\b/.test(t) && /\b(add|create|open|new|make|set\s?up|balance|has|have|now|is|with)\b/.test(t)) || (/\b(credit cards?|debit cards?|wallet|cash)\b/.test(t) && /\b(add|create|open|new|make|owe|owing|outstanding|limit|balance)\b/.test(t)))) return 'account';
@@ -118,9 +120,10 @@ export function parseRepay(raw, opts) {
 /** "add salary account 152,927.79 and saving account 10000" -> [{name,type,currency,balance}] */
 export function parseAccounts(raw, opts) {
   const segs = raw.split(/\s*(?:\band\b|;|&|,\s)\s*/i).map((x) => x.trim()).filter(Boolean); const out = [];
-  const drop = /\b(add|create|open|new|make|set\s?up|my|the|a|an|me|please|bank|balance|balances|is|are|has|have|now|with|of|opening|currently|as|at|in|total|owe|owing|outstanding|limit|due|used|rs|lkr|usd|aed|eur|gbp|inr)\b/gi;
+  const drop = /\b(add|create|open|new|make|set\s?up|my|the|a|an|me|please|bank|balance|balances|is|are|has|have|now|with|of|opening|currently|as|at|in|total|owe|owing|outstanding|limit|due|used|ending|ends|last|digits|four|rs|lkr|usd|aed|eur|gbp|inr)\b/gi;
   let ctxCur = null;
-  for (const seg of segs) {
+  for (let seg of segs) {
+    const l4 = /\b(?:ending(?:\s+with|\s+in)?|ends(?:\s+with)?|last\s*(?:4|four)(?:\s*digits)?(?:\s*(?:are|is|:))?)\s*[x*.]*(\d{4})\b/i.exec(seg); const last4 = l4 ? l4[1] : null; if (l4) seg = seg.replace(l4[0], ' ');
     const base = parseOne(seg, opts); if (!base && !/\d/.test(seg)) continue; if (!base) continue;
     const num = /(\d[\d,]*(?:\.\d+)?)\s*([kKmM]\b)?/.exec(seg);
     let name = seg.replace(/[\d,]*\d(?:\.\d+)?\s*(?:[kKmM](?![a-zA-Z]))?/g, ' ').replace(drop, ' ').replace(/[^a-zA-Z' -]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -131,7 +134,7 @@ export function parseAccounts(raw, opts) {
     // a credit card's number is what you OWE (stored as a negative balance); a stated limit is not a balance
     const isLimit = type === 'card' && /\blimit\b/i.test(seg);
     const balance = type === 'card' ? (isLimit ? null : -Math.abs(base.amount)) : base.amount;
-    out.push({ name, type, currency: base.currency, explicitCur: /\b(lkr|usd|aed|eur|gbp|inr|rs)\b/i.test(seg), balance, ...(isLimit ? { limit: base.amount } : {}) });
+    out.push({ name, type, currency: base.currency, explicitCur: /\b(lkr|usd|aed|eur|gbp|inr|rs)\b/i.test(seg), balance, ...(isLimit ? { limit: base.amount } : {}), ...(last4 ? { last4 } : {}) });
   }
   for (const a of out) if (!a.explicitCur && ctxCur) a.currency = ctxCur;
   return out.map(({ explicitCur, ...a }) => a);

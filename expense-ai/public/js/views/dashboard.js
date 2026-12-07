@@ -18,17 +18,19 @@ export async function render() {
   const totalBal = state.accounts.filter((a) => !a.archived).reduce((a, x) => a + x.balance_base, 0);
 
   // ---- AI quick add
-  const inp = h('input', { placeholder: 'Type anything: an expense, a bill, a loan, a question…', 'aria-label': 'Describe an expense', maxlength: 500 });
+  const inp = h('input', { placeholder: 'Type anything, or paste a bank SMS…', 'aria-label': 'Describe an expense', maxlength: 500 });
   const acc = state.accounts.length ? h('select', { 'aria-label': 'Account', style: { maxWidth: '170px' } }, h('option', { value: '' }, 'Account…'), state.accounts.filter((a) => !a.archived).map((a) => h('option', { value: a.id }, a.name))) : null;
   const go = h('button', { class: 'btn primary', type: 'submit' }, 'Add ✨');
   const scan = state.ai ? h('button', { class: 'btn', type: 'button', title: 'Scan a receipt', 'aria-label': 'Scan a receipt', onclick: () => pickReceipt() }, icon('camera', 18)) : null;
+  // a pasted multi-line bank alert would be flattened by a one-line input, so keep the original text aside
+  let pasted = ''; inp.addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') || ''; if (/\n/.test(t.trim())) { e.preventDefault(); pasted = t; inp.value = t.trim().replace(/\s+/g, ' ').slice(0, 80) + '…'; } }); inp.addEventListener('input', () => { pasted = ''; });
   const record = async (e) => {
-    e.preventDefault(); const text = inp.value.trim(); if (!text) return; go.disabled = true; go.textContent = 'Thinking…';
+    e.preventDefault(); const text = (pasted || inp.value).trim(); if (!text) return; go.disabled = true; go.textContent = 'Thinking…';
     const r = await attempt(() => post('/ai/smart', { text, account_id: acc?.value || undefined }));
     go.disabled = false; go.textContent = 'Add ✨'; if (!r) return;
     if (r.intent === 'clarify') return toast(r.message, { kind: 'err', ms: 8000 });
     if (r.intent === 'question') { inp.value = ''; return askNow(r.question); }
-    if (r.intent === 'confirm') return confirmCard(r, () => { inp.value = ''; });
+    if (r.intent === 'confirm') return confirmCard(r, () => { inp.value = ''; pasted = ''; });
     inp.value = '';
     for (const s of r.saved) toast(`${s.kind === 'income' ? '＋' : '✓'} ${s.title} · ${money(s.amount, s.currency)} · ${catMeta(s.category).icon} ${s.category} · ${relDay(s.date)}`, {
       ms: 9000, action: { label: 'Undo', fn: async () => { await attempt(() => del('/expenses/' + s.id), 'Removed'); refresh(); } } });
@@ -95,7 +97,7 @@ function askBox() {
   } }, h('div', { class: 'row gap' }, q, h('button', { class: 'btn' }, 'Ask')), out);
 }
 
-const TYPE_ICON = { account: '🏦', bill: '📅', goal: '🎯', transfer: '⇄', loan: '🤝', group: '👥' };
+const TYPE_ICON = { sms: '💬', account: '🏦', bill: '📅', goal: '🎯', transfer: '⇄', loan: '🤝', group: '👥' };
 function confirmCard(r, done) {
   const m = modal(`${TYPE_ICON[r.type] || '✦'} ${r.title}`, h('div', {},
     h('div', { class: 'list' }, r.lines.map(([k, v]) => h('div', { class: 'item' }, h('div', { class: 'grow muted' }, k), h('div', { class: 'amt' }, v)))),

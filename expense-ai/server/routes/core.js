@@ -181,15 +181,16 @@ export const accountRoutes = {
     const opening = Math.round(Number(body.opening_balance || 0) * 100);
     if (!Number.isFinite(opening) || Math.abs(opening) > 1e13) throw bad('Invalid opening balance');
     const color = /^#[0-9a-f]{6}$/i.test(body.color || '') ? body.color : '#6366f1';
+    const last4 = /^\d{4}$/.test(String(body.last4 || '')) ? String(body.last4) : null;
     const limit = type === 'card' && Number(body.credit_limit) > 0 ? Math.round(Number(body.credit_limit) * 100) : null;
     if (body.id) {
-      const r = await env.DB.prepare('UPDATE accounts SET name=?,type=?,opening_balance=?,color=?,archived=?,credit_limit=? WHERE id=? AND user_id=?')
-        .bind(str(body.name, 'Name', { min: 1, max: 60 }), type, opening, color, body.archived ? 1 : 0, limit, body.id, user.id).run();
+      const r = await env.DB.prepare('UPDATE accounts SET name=?,type=?,opening_balance=?,color=?,archived=?,credit_limit=?,last4=? WHERE id=? AND user_id=?')
+        .bind(str(body.name, 'Name', { min: 1, max: 60 }), type, opening, color, body.archived ? 1 : 0, limit, last4, body.id, user.id).run();
       if (!r.meta.changes) throw notFound(); return json({ ok: true });
     }
     const id = uid();
-    await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at,credit_limit) VALUES(?,?,?,?,?,?,?,?,?)')
-      .bind(id, user.id, str(body.name, 'Name', { min: 1, max: 60 }), type, cur, opening, color, now(), limit).run();
+    await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at,credit_limit,last4) VALUES(?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, user.id, str(body.name, 'Name', { min: 1, max: 60 }), type, cur, opening, color, now(), limit, last4).run();
     return json({ id });
   },
   // create-or-set: an existing account with the same name gets its balance corrected, otherwise a new account is made
@@ -198,12 +199,12 @@ export const accountRoutes = {
     const { rates } = await getRates(env); const existing = await accountList(env, user, rates); const done = [];
     for (const it of items) {
       const name = str(it.name, 'Name', { min: 1, max: 60 }), hasBal = it.balance != null, bal = hasBal ? Math.round(Number(it.balance) * 100) : 0; if (!Number.isFinite(bal) || Math.abs(bal) > 1e13) throw bad('Invalid balance');
-      const lim = Number(it.limit) > 0 ? Math.round(Number(it.limit) * 100) : null;
+      const lim = Number(it.limit) > 0 ? Math.round(Number(it.limit) * 100) : null, l4 = /^\d{4}$/.test(String(it.last4 || '')) ? String(it.last4) : null;
       const hit = existing.find((a) => a.name.toLowerCase() === name.toLowerCase() && !a.archived);
-      if (hit) { await env.DB.prepare('UPDATE accounts SET opening_balance=opening_balance+?,credit_limit=COALESCE(?,credit_limit) WHERE id=? AND user_id=?').bind(hasBal ? bal - hit.balance : 0, lim, hit.id, user.id).run(); done.push({ name: hit.name, action: 'updated' }); }
+      if (hit) { await env.DB.prepare('UPDATE accounts SET opening_balance=opening_balance+?,credit_limit=COALESCE(?,credit_limit),last4=COALESCE(?,last4) WHERE id=? AND user_id=?').bind(hasBal ? bal - hit.balance : 0, lim, l4, hit.id, user.id).run(); done.push({ name: hit.name, action: 'updated' }); }
       else {
         const type = ['bank', 'cash', 'card', 'wallet', 'savings'].includes(it.type) ? it.type : 'bank';
-        await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at,credit_limit) VALUES(?,?,?,?,?,?,?,?,?)').bind(uid(), user.id, name, type, isCurrency(it.currency) ? it.currency : user.base_currency, bal, '#6366f1', now(), type === 'card' ? lim : null).run();
+        await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at,credit_limit,last4) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(uid(), user.id, name, type, isCurrency(it.currency) ? it.currency : user.base_currency, bal, '#6366f1', now(), type === 'card' ? lim : null, l4).run();
         done.push({ name, action: 'created' });
       }
     }

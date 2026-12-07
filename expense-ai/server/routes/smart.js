@@ -7,6 +7,8 @@ import { getCategories } from '../data.js';
 import { guessCategory } from '../../shared/parse.js';
 import { expenseRoutes } from './expenses.js';
 import { loanRoutes } from './loans.js';
+import { parseSms, looksLikeSms } from '../../shared/sms.js';
+import { categorize } from '../ai.js';
 import { today } from './core.js';
 
 const fmt = (minor, cur) => `${(minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`;
@@ -28,9 +30,11 @@ const sameName = (p, tok) => p.username === tok || p.display_name.toLowerCase() 
 export const smartRoutes = {
   'POST /ai/smart': async (ctx) => {
     const { env, user, body } = ctx;
-    const text = str(body.text, 'Text', { min: 2, max: 500 }); const t = today({ body, url: new URL('http://x') });
+    const rawText = typeof body.text === 'string' ? body.text.replace(/\r/g, '').slice(0, 3000) : '';          // newlines matter for pasted bank alerts
+    const isSms = looksLikeSms(rawText);
+    const text = str(isSms ? rawText.slice(0, 2500) : body.text, 'Text', { min: 2, max: isSms ? 2500 : 500 }); const t = today({ body, url: new URL('http://x') });
     const opts = { today: t, defaultCurrency: user.base_currency };
-    let intent = detectIntent(text);
+    let intent = isSms ? 'sms' : detectIntent(text);
 
     if (intent === 'question') return json({ intent: 'question', question: text });
 
@@ -60,6 +64,28 @@ export const smartRoutes = {
       const from = find(p.from), to = find(p.to);
       if (!from || !to || from.id === to.id) return clarify(`I couldn't match both accounts. Your accounts: ${accs.map((a) => a.name).join(', ') || 'none yet'}.`);
       return confirm('transfer', 'Transfer between accounts', [['From', from.name], ['To', to.name], ['Amount', fmt(Math.round(p.amount * 100), from.currency)], ['Date', p.date]], '/transfers', { from_account: from.id, to_account: to.id, amount: p.amount, date: p.date });
+    }
+
+    if (intent === 'sms') {
+      const msgs = parseSms(rawText, { today: t }); if (!msgs.length) return clarify('I could not find an amount in that message.');
+      const { results: accs } = await env.DB.prepare('SELECT id,name,type,currency,last4 FROM accounts WHERE user_id=? AND archived=0').bind(user.id).all();
+      const cats = await getCategories(env, user.id);
+      const entries = msgs.map((m) => ({ title: m.merchant, kind: m.kind, category: guessCategory(m.merchant, m.kind), amount: m.amount, currency: m.currency }));
+      await categorize(env, user, entries, cats, text.slice(0, 300));
+      const lines = [], items = []; let skipped = 0, noAcc = null;
+      for (let i = 0; i < msgs.length; i++) {
+        const m = msgs[i], e = entries[i]; const hit = m.last4 ? accs.filter((a) => a.last4 === m.last4) : []; const acc = hit.length === 1 ? hit[0] : null;
+        if (m.last4 && !acc) noAcc = m.last4;
+        if (acc?.type === 'card' && m.kind === 'income' && !m.refund) { lines.push([`Skipped · ${m.merchant}`, 'card payment — record it as a transfer']); skipped++; continue; }
+        const dup = await env.DB.prepare('SELECT 1 FROM expenses WHERE user_id=? AND date=? AND amount=? AND currency=? AND kind=? AND COALESCE(account_id,\'\')=?').bind(user.id, m.date, Math.round(m.amount * 100), m.currency, m.kind, acc?.id || '').first();
+        const label = `${m.kind === 'income' ? '＋ ' : ''}${m.merchant}`;
+        if (dup) { lines.push([`Skipped · ${m.merchant}`, `already recorded (${fmt(Math.round(m.amount * 100), m.currency)})`]); skipped++; continue; }
+        lines.push([label, `${fmt(Math.round(m.amount * 100), m.currency)} · ${m.date} · ${e.category}${acc ? ' · ' + acc.name : m.last4 ? ` · no account ends ${m.last4}` : ''}`]);
+        items.push({ title: m.merchant, amount: m.amount, currency: m.currency, date: m.date, kind: m.kind, category: e.category, account_id: acc?.id || null, raw: m.raw });
+      }
+      if (noAcc) lines.push(['Tip', `No account ends in ${noAcc}. Say “add Sampath credit card ending ${noAcc}” or edit the account to add its last 4 digits.`]);
+      if (!items.length) return clarify(`Nothing new to record (${skipped} already recorded or skipped).`);
+      return confirm('sms', `Record ${items.length} transaction${items.length > 1 ? 's' : ''} from message`, lines, '/expenses/batch', { items });
     }
 
     if (intent === 'account') {

@@ -56,6 +56,13 @@ export const expenseRoutes = {
     const r = await env.DB.prepare('DELETE FROM expenses WHERE id=? AND user_id=?').bind(params.id, user.id).run();
     if (!r.meta.changes) throw notFound(); return json({ ok: true });
   },
+  // used by the SMS paste flow: several already-validated-by-the-user rows at once
+  'POST /expenses/batch': async ({ env, user, body }) => {
+    const items = (Array.isArray(body.items) ? body.items : []).slice(0, 20); if (!items.length) throw bad('Nothing to record');
+    const t = today({ body, url: new URL('http://x') }); const { rates } = await getRates(env); const ids = [];
+    for (const it of items) { const e = await readExpense(env, user, it, rates, t); ids.push(await insert(env, user, e, 'sms', it.raw)); }
+    return json({ ids });
+  },
   'POST /expenses/bulk-delete': async ({ env, user, body }) => {
     const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 100).map(String);
     await env.DB.batch(ids.map((id) => env.DB.prepare('DELETE FROM expenses WHERE id=? AND user_id=?').bind(id, user.id))); return json({ ok: true });
