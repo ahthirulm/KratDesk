@@ -42,9 +42,9 @@ export function importModal(done) {
     }
     upd();
     const imp = h('button', { class: 'btn primary', onclick: async () => {
-      const sel = picks.filter((p) => p.on).map(({ date, title, amount, kind, category }) => ({ date, title, amount: amount / 100, kind, category })); if (!sel.length) return toast('Nothing selected.', { kind: 'err' });
+      const sel = picks.filter((p) => p.on).map(({ date, title, amount, kind, category, duplicate }) => ({ date, title, amount: amount / 100, kind, category, dup_ok: !!duplicate })); if (!sel.length) return toast('Nothing selected.', { kind: 'err' });
       imp.disabled = true; const r = await attempt(() => post('/import/commit', { rows: sel, currency, account_id: account_id || undefined }), null); imp.disabled = false;
-      if (r) { toast(`Imported ${r.imported} transactions`); m.close(); (done || refresh)(); }
+      if (r) { toast(`Imported ${r.imported} transactions${r.skipped ? `, ${r.skipped} already recorded were skipped` : ''}`); m.close(); (done || refresh)(); }
     } }, 'Import selected');
     clear(body).append(h('p', { class: 'muted' }, `${picks.length} rows ready${skipped ? `, ${skipped} unreadable skipped` : ''}. Adjust categories if needed.`), list, h('div', { class: 'row between', style: { marginTop: '12px' } }, h('span', {}, count, ' selected'), imp));
   }

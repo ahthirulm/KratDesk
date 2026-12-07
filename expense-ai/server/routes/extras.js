@@ -10,6 +10,7 @@ import { pushConfigured } from '../push.js';
 import { notify, pushToUser } from '../notify.js';
 import { runDaily } from '../jobs.js';
 import { requireMember } from './groups.js';
+import { findDuplicate } from './expenses.js';
 import { today } from './core.js';
 
 export const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
@@ -112,20 +113,21 @@ export const extraRoutes = {
     const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, 500); const t = today({ body, url: T0() });
     const cur = isCurrency(body.currency) ? body.currency : user.base_currency; const { rates } = await getRates(env);
     let account_id = null; if (body.account_id) { const a = await env.DB.prepare('SELECT id FROM accounts WHERE id=? AND user_id=?').bind(String(body.account_id), user.id).first(); if (!a) throw notFound('Account not found'); account_id = a.id; }
-    const stmts = [], cats = new Map();
+    const stmts = [], cats = new Map(); let skipped = 0;
     for (const r of rows) {
       if (!isDate(r.date) || r.date > addDays(t, 366) || r.date < '2000-01-01') continue;
       const amount = Math.round(Number(r.amount) * 100); if (!Number.isFinite(amount) || amount <= 0 || amount > 1e13) continue;
       const kind = r.kind === 'income' ? 'income' : 'expense', category = str(r.category || 'Other', 'Category', { max: 40 }), title = str(r.title || 'Imported', 'Title', { min: 1, max: 120 });
+      if (!r.dup_ok && (await findDuplicate(env, user.id, { date: r.date, amount, currency: cur, kind, account_id }))) { skipped++; continue; }   // never import what is already recorded unless explicitly kept
       cats.set(category, kind);
       const trip = await tripFor(env, user.id, r.date);
       stmts.push(env.DB.prepare('INSERT INTO expenses(id,user_id,kind,title,amount,currency,amount_usd,category,date,account_id,source,created_at,trip_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
         .bind(uid(), user.id, kind, title, amount, cur, toUsdMinor(amount, cur, rates), category, r.date, account_id, 'import', now(), trip?.id || null));
     }
-    if (!stmts.length) throw bad('Nothing to import');
+    if (!stmts.length) throw bad(skipped ? 'Everything selected was already recorded.' : 'Nothing to import');
     for (const [c, k] of cats) await ensureCategory(env, user.id, c, k);
     for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
-    return json({ imported: stmts.length });
+    return json({ imported: stmts.length, skipped });
   },
 
   // ---------------------------------------------------------------- travel mode

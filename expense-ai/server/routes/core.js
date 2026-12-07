@@ -113,7 +113,7 @@ async function materializeRecurring(env, user, t, rates) {
       if (r.group_id) {
         const { createGroupExpense } = await import('./groups.js');
         await createGroupExpense(env, user, r.group_id, { title: r.title, amount: r.amount / 100, currency: r.currency, date: d, category: r.category,
-          paid_by: user.id, split_mode: r.split_mode, parts: JSON.parse(r.split_json || '[]'), note: 'Recurring' }, rates);
+          paid_by: user.id, split_mode: r.split_mode, parts: JSON.parse(r.split_json || '[]'), note: 'Recurring', recurring_run: true }, rates);
       } else stmts.push(env.DB.prepare('INSERT INTO expenses(id,user_id,kind,title,amount,currency,amount_usd,category,date,source,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
         .bind(uid(), user.id, r.kind, r.title, r.amount, r.currency, toUsdMinor(r.amount, r.currency, rates), r.category, d, 'recurring', now()));
       d = nextOccurrence(d, r.frequency);
@@ -189,6 +189,7 @@ export const accountRoutes = {
         .bind(str(body.name, 'Name', { min: 1, max: 60 }), type, opening, color, body.archived ? 1 : 0, limit, last4, body.id, user.id).run();
       if (!r.meta.changes) throw notFound(); return json({ ok: true });
     }
+    if (await env.DB.prepare('SELECT 1 FROM accounts WHERE user_id=? AND lower(name)=lower(?) AND archived=0').bind(user.id, str(body.name, 'Name', { min: 1, max: 60 })).first()) throw bad('You already have an account with that name');
     const id = uid();
     await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at,credit_limit,last4) VALUES(?,?,?,?,?,?,?,?,?,?)')
       .bind(id, user.id, str(body.name, 'Name', { min: 1, max: 60 }), type, cur, opening, color, now(), limit, last4).run();
@@ -206,7 +207,7 @@ export const accountRoutes = {
       else {
         const type = ['bank', 'cash', 'card', 'wallet', 'savings'].includes(it.type) ? it.type : 'bank';
         await env.DB.prepare('INSERT INTO accounts(id,user_id,name,type,currency,opening_balance,color,created_at,credit_limit,last4) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(uid(), user.id, name, type, isCurrency(it.currency) ? it.currency : user.base_currency, bal, '#6366f1', now(), type === 'card' ? lim : null, l4).run();
-        done.push({ name, action: 'created' });
+        done.push({ name, action: 'created' }); existing.push({ name, balance: bal, archived: 0, last4: l4 });
       }
     }
     return json({ done });

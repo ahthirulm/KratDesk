@@ -41,6 +41,8 @@ export const loanRoutes = {
     if (!isDate(body.date)) throw bad('Invalid date'); if (body.due_date && !isDate(body.due_date)) throw bad('Invalid due date');
     const person = str(body.person, 'Name', { min: 1, max: 60 }), cur = isCurrency(body.currency) ? body.currency : user.base_currency, amount = amountMinor(body.amount);
     const direction = body.direction === 'lent' ? 'lent' : 'borrowed', id = uid(), note = str(body.note, 'Note', { max: 300, optional: true });
+    const twin = await env.DB.prepare('SELECT id FROM ext_loans WHERE user_id=? AND lower(person)=lower(?) AND direction=? AND amount=? AND currency=? AND date=? AND created_at>?').bind(user.id, person, direction, amount, cur, body.date, now() - 120000).first();
+    if (twin) return json({ id: twin.id, duplicate: true });          // double tap / retry: same loan within 2 minutes is not created again
     const stmts = [env.DB.prepare('INSERT INTO ext_loans(id,user_id,person,direction,amount,currency,note,date,due_date,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id, user.id, person, direction, amount, cur, note, body.date, body.due_date || null, now())];
     if (body.expense_title && direction === 'borrowed') {      // "borrowed X from A and paid for Y": also record the purchase
       const { rates } = await getRates(env); const cat = str(body.expense_category || 'Other', 'Category', { max: 40 }); await ensureCategory(env, user.id, cat, 'expense'); const trip = await tripFor(env, user.id, body.date);
@@ -66,6 +68,8 @@ export const loanRoutes = {
     if (!other) throw notFound('No other user with that username');
     if (!isDate(body.date)) throw bad('Invalid date'); if (body.due_date && !isDate(body.due_date)) throw bad('Invalid due date');
     const lent = body.direction !== 'borrowed';
+    const twin = await env.DB.prepare('SELECT id FROM loans WHERE created_by=? AND lender_id=? AND borrower_id=? AND amount=? AND currency=? AND date=? AND created_at>?').bind(user.id, lent ? user.id : other.id, lent ? other.id : user.id, amountMinor(body.amount), isCurrency(body.currency) ? body.currency : user.base_currency, body.date, now() - 120000).first();
+    if (twin) return json({ ok: true, duplicate: true });
     await env.DB.prepare('INSERT INTO loans(id,lender_id,borrower_id,amount,currency,note,date,due_date,status,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
       .bind(uid(), lent ? user.id : other.id, lent ? other.id : user.id, amountMinor(body.amount), isCurrency(body.currency) ? body.currency : user.base_currency,
         str(body.note, 'Note', { max: 300, optional: true }), body.date, body.due_date || null, 'pending', user.id, now()).run();

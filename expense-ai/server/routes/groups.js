@@ -34,6 +34,8 @@ export async function createGroupExpense(env, user, gid, b, rates) {
     splits = cur === g.currency ? inOrig : computeSplits(total, 'shares', inOrig.map((s) => ({ user_id: s.user_id, value: s.amount })));
   } catch (e) { throw bad(e.message); }
   const amount = splits.reduce((a, s) => a + s.amount, 0);
+  if (!b.recurring_run && await env.DB.prepare('SELECT 1 FROM group_expenses WHERE group_id=? AND title=? AND orig_amount=? AND orig_currency=? AND paid_by=? AND date=? AND created_at>?').bind(gid, str(b.title, 'Title', { min: 1, max: 120 }), orig, cur, paidBy, b.date, now() - 10000).first())
+    throw bad('You just added this exact expense — not added again.');
   const category = str(b.category || 'Other', 'Category', { max: 40 });
   const id = uid();
   await env.DB.batch([

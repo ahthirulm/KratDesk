@@ -1,4 +1,4 @@
-import { bad, notFound, json, str, uid, now, amountMinor } from '../util.js';
+import { bad, notFound, json, str, uid, now, amountMinor, HttpError } from '../util.js';
 import { getRates } from '../fx.js';
 import { ensureCategory } from '../data.js';
 import { isCurrency, toUsdMinor } from '../../shared/currencies.js';
@@ -22,17 +22,18 @@ async function record(env, user, b, date, amount, accountId, rates) {
   const next = b.frequency === 'once' ? b.next_due : nextOccurrence(b.next_due, b.frequency);
   const paid = b.paid_count + 1;
   const done = b.frequency === 'once' || (b.total_installments && paid >= b.total_installments);
-  await env.DB.batch([
-    env.DB.prepare('INSERT INTO expenses(id,user_id,kind,title,amount,currency,amount_usd,category,note,date,account_id,source,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(uid(), user.id, 'expense', b.title, amount, b.currency, toUsdMinor(amount, b.currency, rates), b.category, b.total_installments ? `Instalment ${paid}/${b.total_installments}` : null, date, acc?.id || null, 'bill', now()),
-    env.DB.prepare('UPDATE bills SET next_due=?,paid_count=?,active=? WHERE id=? AND user_id=?').bind(next, paid, done ? 0 : 1, b.id, user.id)]);
+  // claim this instalment first (compare-and-swap on next_due/paid_count): a double tap, or autopay racing a manual tap, can never record it twice
+  const claim = await env.DB.prepare('UPDATE bills SET next_due=?,paid_count=?,active=? WHERE id=? AND user_id=? AND next_due=? AND paid_count=?').bind(next, paid, done ? 0 : 1, b.id, user.id, b.next_due, b.paid_count).run();
+  if (!claim.meta.changes) throw new HttpError(409, 'This payment was already recorded');
+  await env.DB.prepare('INSERT INTO expenses(id,user_id,kind,title,amount,currency,amount_usd,category,note,date,account_id,source,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(uid(), user.id, 'expense', b.title, amount, b.currency, toUsdMinor(amount, b.currency, rates), b.category, b.total_installments ? `Instalment ${paid}/${b.total_installments}` : null, date, acc?.id || null, 'bill', now()).run();
 }
 
 /** Bills flagged autopay are recorded automatically once they fall due (called from /bootstrap). */
 export async function runAutopay(env, user, t, rates) {
   const { results } = await env.DB.prepare('SELECT * FROM bills WHERE user_id=? AND active=1 AND autopay=1 AND next_due<=?').bind(user.id, t).all();
   for (let b of results) for (let g = 0; g < 24 && b.active && b.next_due <= t; g++) {
-    await record(env, user, b, b.next_due, b.amount, b.account_id, rates);
+    try { await record(env, user, b, b.next_due, b.amount, b.account_id, rates); } catch (e) { if (e instanceof HttpError && e.status === 409) break; throw e; }
     b = await env.DB.prepare('SELECT * FROM bills WHERE id=?').bind(b.id).first();
   }
 }

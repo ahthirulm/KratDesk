@@ -18,7 +18,16 @@ async function readExpense(env, user, b, rates, t) {
   if (b.account_id) { const a = await env.DB.prepare('SELECT id FROM accounts WHERE id=? AND user_id=?').bind(String(b.account_id), user.id).first(); if (!a) throw notFound('Account not found'); account_id = a.id; }
   return { kind, title: str(b.title, 'Title', { min: 1, max: 120 }), amount, currency: cur, amount_usd: toUsdMinor(amount, cur, rates), category, note: str(b.note, 'Note', { max: 500, optional: true }), date: b.date, account_id };
 }
-async function insert(env, user, e, source, raw) {
+/** Same amount/date/kind already on record (an unlinked or same-account entry counts as the same transaction). */
+export async function findDuplicate(env, userId, { date, amount, currency, kind, account_id }) {
+  return !!(await env.DB.prepare("SELECT 1 FROM expenses WHERE user_id=? AND date=? AND amount=? AND currency=? AND kind=? AND (account_id IS NULL OR ?=''  OR account_id=?) LIMIT 1")
+    .bind(userId, date, amount, currency, kind, account_id || '', account_id || '').first());
+}
+// double-taps / retries: an identical row created in the last 10 s (before this request started) is never added twice
+async function insert(env, user, e, source, raw, guardAt = now()) {
+  const same = await env.DB.prepare('SELECT 1 FROM expenses WHERE user_id=? AND title=? AND amount=? AND currency=? AND date=? AND kind=? AND COALESCE(account_id,\'\')=? AND created_at>? AND created_at<=? LIMIT 1')
+    .bind(user.id, e.title, e.amount, e.currency, e.date, e.kind, e.account_id || '', guardAt - 10000, guardAt).first();
+  if (same) throw new HttpError(409, 'You just added this exact transaction — not added again.');
   const id = uid();
   await ensureCategory(env, user.id, e.category, e.kind);
   const trip = await tripFor(env, user.id, e.date);
@@ -60,8 +69,10 @@ export const expenseRoutes = {
   'POST /expenses/batch': async ({ env, user, body }) => {
     const items = (Array.isArray(body.items) ? body.items : []).slice(0, 20); if (!items.length) throw bad('Nothing to record');
     const t = today({ body, url: new URL('http://x') }); const { rates } = await getRates(env); const ids = [];
-    for (const it of items) { const e = await readExpense(env, user, it, rates, t); ids.push(await insert(env, user, e, 'sms', it.raw)); }
-    return json({ ids });
+    const t0 = now(); let skipped = 0;
+    for (const it of items) { const e = await readExpense(env, user, it, rates, t); if (await findDuplicate(env, user.id, e)) { skipped++; continue; } ids.push(await insert(env, user, e, 'sms', it.raw, t0)); }
+    if (!ids.length) throw new HttpError(409, 'Everything in this message was already recorded.');
+    return json({ ids, skipped });
   },
   'POST /expenses/bulk-delete': async ({ env, user, body }) => {
     const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 100).map(String);
@@ -77,12 +88,12 @@ export const expenseRoutes = {
     if (!entries.length) return json({ error: "I couldn't find an amount. Try: “bought shoes for 25000 LKR today”." }, 422);
     let account_id = null;
     if (body.account_id) { const a = await env.DB.prepare('SELECT id FROM accounts WHERE id=? AND user_id=?').bind(String(body.account_id), user.id).first(); account_id = a?.id || null; }
-    const saved = [];
+    const saved = []; const t0 = now();
     for (const x of entries.slice(0, 10)) {
       const e = { kind: x.kind, title: x.title, amount: amountMinor(x.amount), currency: x.currency, category: x.category, date: x.date, note: null, account_id };
       if (e.date > addDays(t, 366)) e.date = t;
       e.amount_usd = toUsdMinor(e.amount, e.currency, rates);
-      const id = await insert(env, user, e, via === 'ai' ? 'ai' : 'text', text);
+      const id = await insert(env, user, e, via === 'ai' ? 'ai' : 'text', text, t0);
       saved.push({ id, ...e, category_source: x.category_source });
     }
     return json({ saved, via });

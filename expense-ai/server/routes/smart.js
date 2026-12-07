@@ -5,7 +5,7 @@ import { json, str } from '../util.js';
 import { detectIntent, parseAccounts, parseRepay, parseBill, parseLoan, parseSplit, parseTransfer, parseSaving } from '../../shared/intent.js';
 import { getCategories } from '../data.js';
 import { guessCategory } from '../../shared/parse.js';
-import { expenseRoutes } from './expenses.js';
+import { expenseRoutes, findDuplicate } from './expenses.js';
 import { loanRoutes } from './loans.js';
 import { parseSms, looksLikeSms } from '../../shared/sms.js';
 import { categorize } from '../ai.js';
@@ -77,7 +77,7 @@ export const smartRoutes = {
         const m = msgs[i], e = entries[i]; const hit = m.last4 ? accs.filter((a) => (a.last4 || '').split(',').includes(m.last4)) : []; const acc = hit.length === 1 ? hit[0] : null;
         if (m.last4 && !acc) noAcc = m.last4;
         if (acc?.type === 'card' && m.kind === 'income' && !m.refund) { lines.push([`Skipped · ${m.merchant}`, 'card payment — record it as a transfer']); skipped++; continue; }
-        const dup = await env.DB.prepare('SELECT 1 FROM expenses WHERE user_id=? AND date=? AND amount=? AND currency=? AND kind=? AND COALESCE(account_id,\'\')=?').bind(user.id, m.date, Math.round(m.amount * 100), m.currency, m.kind, acc?.id || '').first();
+        const dup = await findDuplicate(env, user.id, { date: m.date, amount: Math.round(m.amount * 100), currency: m.currency, kind: m.kind, account_id: acc?.id || null });
         const label = `${m.kind === 'income' ? '＋ ' : ''}${m.merchant}`;
         if (dup) { lines.push([`Skipped · ${m.merchant}`, `already recorded (${fmt(Math.round(m.amount * 100), m.currency)})`]); skipped++; continue; }
         lines.push([label, `${fmt(Math.round(m.amount * 100), m.currency)} · ${m.date} · ${e.category}${acc ? ' · ' + acc.name : m.last4 ? ` · no account ends ${m.last4}` : ''}`]);
