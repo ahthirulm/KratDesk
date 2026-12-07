@@ -2,6 +2,7 @@ import { bad, forbidden, notFound, json, str, uid, now, amountMinor, USERNAME_RE
 import { hashPassword, randomPassword, passwordProblem } from '../crypto.js';
 import { login, createSession, destroySession, killAllSessions, setPassword, audit, sessionCookie } from '../auth.js';
 import { getRates } from '../fx.js';
+import { aiAvailable } from '../ai.js';
 import { tripFor, getCategories, ensureCategory, accountList, goalList, buildReport, spendRows } from '../data.js';
 import { isCurrency, toUsdMinor, CURRENCIES } from '../../shared/currencies.js';
 import { isDate, addDays, nextOccurrence } from '../../shared/money.js';
@@ -128,16 +129,17 @@ export const miscRoutes = {
     const t = today({ url }); const { rates, live } = await getRates(env);
     await materializeRecurring(env, user, t, rates);
     await (await import('./bills.js')).runAutopay(env, user, t, rates);
-    const [categories, budgets, recurring] = await Promise.all([
+    // everything the app needs on start in ONE round trip, queries run in parallel
+    const [categories, budgets, recurring, pending, due, unread, trip, accounts] = await Promise.all([
       getCategories(env, user.id),
       env.DB.prepare('SELECT category,amount FROM budgets WHERE user_id=?').bind(user.id).all(),
       env.DB.prepare('SELECT r.*,g.name group_name FROM recurring r LEFT JOIN groups g ON g.id=r.group_id WHERE r.user_id=? ORDER BY next_date').bind(user.id).all(),
-    ]);
-    const pending = await env.DB.prepare("SELECT COUNT(*) n FROM loans WHERE status='pending' AND created_by<>? AND (lender_id=? OR borrower_id=?)").bind(user.id, user.id, user.id).first();
-    const unread = await env.DB.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id=? AND read_at IS NULL').bind(user.id).first();
-    const trip = await tripFor(env, user.id, t);
-    const due = await env.DB.prepare("SELECT COUNT(*) n FROM bills WHERE user_id=? AND active=1 AND next_due <= date(?, '+' || remind_days || ' days')").bind(user.id, t).first();
-    return json({ unread: unread.n, trip, bills_due: due.n, user: publicUser(user), categories, budgets: budgets.results, recurring: recurring.results, rates, rates_live: live, currencies: CURRENCIES, pending_loans: pending.n });
+      env.DB.prepare("SELECT COUNT(*) n FROM loans WHERE status='pending' AND created_by<>? AND (lender_id=? OR borrower_id=?)").bind(user.id, user.id, user.id).first(),
+      env.DB.prepare("SELECT COUNT(*) n FROM bills WHERE user_id=? AND active=1 AND next_due <= date(?, '+' || remind_days || ' days')").bind(user.id, t).first(),
+      env.DB.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id=? AND read_at IS NULL').bind(user.id).first(),
+      tripFor(env, user.id, t),
+      accountList(env, user, rates)]);
+    return json({ unread: unread.n, trip, bills_due: due.n, user: publicUser(user), categories, budgets: budgets.results, recurring: recurring.results, rates, rates_live: live, currencies: CURRENCIES, pending_loans: pending.n, accounts, ai: aiAvailable(env) });
   },
   'GET /rates': async ({ env }) => json(await getRates(env)),
 

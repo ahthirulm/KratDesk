@@ -1,12 +1,14 @@
 // Offline-capable app shell. Pre-caching is tolerant: one missing file must never kill the install. PRIVACY: only static files are cached; /api/* is never stored or intercepted.
-const CACHE = 'sw-shell-v3';
-const SHELL = ['/', '/styles.css', '/js/main.js', '/js/ui.js', '/icon.svg', '/icon-192.png', '/manifest.webmanifest'];
+const CACHE = 'sw-shell-v4';
+const SHELL = ['/', '/styles.css', '/js/main.js', '/icon.svg', '/icon-192.png', '/manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return; // network only
-  // network-first so updates arrive immediately; cache is the offline fallback
+  // hashed code chunks never change: serve from cache instantly, fetch once
+  if (/^\/js\/c-[A-Za-z0-9_-]+\.js$/.test(u.pathname)) { e.respondWith(caches.match(r).then((m) => m || fetch(r).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(r, copy)); } return res; }))); return; }
+  // everything else: network-first so updates arrive immediately; cache is the offline fallback
   e.respondWith(fetch(r).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(r, copy)); } return res; })
     .catch(() => caches.match(r).then((m) => m || (r.mode === 'navigate' ? caches.match('/') : Response.error()))));
 });

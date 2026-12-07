@@ -1,7 +1,7 @@
 import { h, state, money, field, input, modal, toast, currencySelect, empty, confirmBox, avatar, fmtDate, relDay } from '../ui.js';
 import { get, post, del, attempt } from '../api.js';
 import { progress } from '../charts.js';
-import { refresh, loadState } from '../main.js';
+import { refresh, loadState, ensureState } from '../main.js';
 
 function newLoanModal() {
   let dir = 'lent'; const user = input({ placeholder: 'their username', autocapitalize: 'none', maxlength: 32 }), who = h('small', { class: 'muted' }), amount = input({ type: 'number', step: '0.01', min: '0' }), cur = currencySelect(state.user.base_currency);
@@ -19,7 +19,7 @@ function repayModal(l) {
 }
 
 export async function render() {
-  const { loans, totals } = await get('/loans'); await loadState();
+  const [{ loans, totals }] = await Promise.all([get('/loans'), ensureState()]);
   const root = h('div', {}, h('div', { class: 'page-h' }, h('div', {}, h('h1', {}, 'Loans & repayments'), h('p', {}, 'Lend to or borrow from anyone — members or people without an account — and track repayments.')), h('button', { class: 'btn primary', onclick: newLoanModal }, '＋ New loan')));
   const cs = Object.entries(totals);
   if (cs.length) root.append(h('div', { class: 'grid g2', style: { marginBottom: '16px' } }, h('div', { class: 'card kpi' }, h('div', { class: 'lbl' }, 'Others owe you'), h('div', { class: 'val pos' }, cs.map(([c, t]) => money(t.lent, c)).join(' · ') || '—')), h('div', { class: 'card kpi' }, h('div', { class: 'lbl' }, 'You owe'), h('div', { class: 'val neg' }, cs.map(([c, t]) => money(t.borrowed, c)).join(' · ') || '—'))));

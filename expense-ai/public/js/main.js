@@ -33,15 +33,25 @@ async function boot() {
   if (s.user.must_change) return (await import('./views/auth.js')).forcePasswordView(app, s.user, boot);
   await loadState(); shell();
   window.addEventListener('hashchange', route); route(); checkReminders();
+  // warm every screen in the background so tapping a tab is instant
+  (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => Object.values(ROUTES).forEach((r) => r[2]().catch(() => {})));
   setInterval(() => { const t = todayStr(); if (t !== state.today) { state.today = t; route(); } }, 60000);
 }
+let stateAt = 0;
 export async function loadState() {
   const b = await get('/bootstrap');
-  Object.assign(state, { user: b.user, cats: b.categories, rates: b.rates, currencies: b.currencies, budgets: b.budgets, recurring: b.recurring, pending_loans: b.pending_loans, bills_due: b.bills_due, unread: b.unread, trip: b.trip, rates_live: b.rates_live });
-  try { state.accounts = (await get('/accounts')).accounts; } catch { state.accounts = []; }
-  try { state.ai = (await get('/ai/status')).ai; } catch { state.ai = false; }
+  Object.assign(state, { user: b.user, cats: b.categories, rates: b.rates, currencies: b.currencies, budgets: b.budgets, recurring: b.recurring, pending_loans: b.pending_loans, bills_due: b.bills_due, unread: b.unread, trip: b.trip, rates_live: b.rates_live, accounts: b.accounts || [], ai: !!b.ai });
+  stateAt = Date.now();
 }
+/** for page renders: reuse state fetched in the last 20 s instead of asking the server again */
+export const ensureState = () => (Date.now() - stateAt < 20000 ? Promise.resolve() : loadState());
 
+/** Manual refresh: picks up a new deployment if there is one, otherwise reloads fresh data. */
+export async function refreshApp(btn) {
+  btn?.classList.add('spin'); const r = await checkBuild(true);
+  if (r !== 'updating') { try { await loadState(); await route(); toast(r === 'offline' ? 'Offline — showing saved data' : 'Up to date', { ms: 1800 }); } catch (e) { toast(e.message || 'Could not refresh', { kind: 'err' }); } }
+  btn?.classList.remove('spin');
+}
 function shell() {
   const items = Object.entries(ROUTES).filter(([k]) => k !== 'admin' || state.user.role === 'admin');
   const link = (k, v, extra) => h('a', { href: '#/' + k, data: { r: k } }, h('span', { class: 'ico' }, icon(v[0], 20)), h('span', {}, v[1]), extra);
@@ -53,9 +63,11 @@ function shell() {
       h('div', { class: 'foot' },
         h('div', { class: 'userbox' }, avatar(state.user.display_name), h('div', { class: 'grow' }, h('b', {}, state.user.display_name), h('small', {}, '@' + state.user.username))),
         h('div', { class: 'row gap' },
+          h('button', { class: 'btn sm grow', 'aria-label': 'Refresh', onclick: (e) => refreshApp(e.currentTarget) }, h('span', { class: 'row gap', style: { justifyContent: 'center' } }, icon('refresh', 16), 'Refresh')),
           h('button', { class: 'btn sm grow', onclick: () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark') }, h('span', { class: 'row gap', style: { justifyContent: 'center' } }, icon('moon', 16), 'Theme')),
           h('button', { class: 'btn sm grow', onclick: async () => { await post('/logout'); location.hash = ''; location.reload(); } }, 'Sign out')))),
     stage,
+    h('button', { class: 'rfr', 'aria-label': 'Refresh', title: 'Refresh', onclick: (e) => refreshApp(e.currentTarget) }, icon('refresh', 18)),
     h('a', { class: 'fab', href: '#/dashboard', 'aria-label': 'Quick add', onclick: () => setTimeout(() => document.querySelector('.ai input')?.focus(), 350) }, icon('plus', 26)),
     h('nav', { class: 'bottom' }, MOBILE.map((k) => link(k, ROUTES[k], null)),
       h('a', { href: '#', class: 'more-btn', onclick: (e) => { e.preventDefault(); openMore(); } }, h('span', { class: 'ico' }, icon('menu', 22)), h('span', {}, 'More'), (state.pending_loans + state.bills_due + state.unread) ? h('span', { class: 'badge dot' }, state.pending_loans + state.bills_due + state.unread) : null))));
@@ -116,5 +128,22 @@ export async function checkBuild(manual) {
     return 'pending';
   } catch { return manual ? 'offline' : undefined; /* offline */ }
 }
-checkBuild(); setInterval(checkBuild, 5 * 60 * 1000);
-document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && checkBuild());
+checkBuild(); setInterval(checkBuild, 2 * 60 * 1000);
+const recheck = () => { checkBuild(); navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {}); };
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && recheck());
+addEventListener('pageshow', (e) => e.persisted && recheck()); addEventListener('online', recheck); addEventListener('focus', recheck);
+
+// ---- pull down to refresh (installed phone apps have no browser refresh button)
+(() => {
+  let y0 = null, ptr = null;
+  addEventListener('touchstart', (e) => { y0 = window.scrollY <= 0 && !document.querySelector('.backdrop') ? e.touches[0].clientY : null; }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (y0 == null) return; const d = e.touches[0].clientY - y0;
+    if (d > 70) { if (!ptr) { ptr = h('div', { id: 'ptr' }, '↻ Release to refresh'); document.body.append(ptr); requestAnimationFrame(() => ptr.classList.add('show')); } } else if (ptr) { ptr.remove(); ptr = null; }
+  }, { passive: true });
+  addEventListener('touchend', async () => {
+    if (!ptr) { y0 = null; return; } const el = ptr; ptr = null; y0 = null; el.textContent = 'Refreshing…';
+    const r = await checkBuild(true); if (r !== 'updating') { try { await loadState(); await route(); } catch { /* offline */ } }
+    el.classList.remove('show'); setTimeout(() => el.remove(), 250);
+  });
+})();

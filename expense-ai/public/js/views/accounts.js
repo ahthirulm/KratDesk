@@ -1,6 +1,6 @@
 import { h, state, money, field, input, modal, toast, currencySelect, empty, confirmBox, shortDate, clear } from '../ui.js';
 import { get, post, del, attempt } from '../api.js';
-import { refresh, loadState } from '../main.js';
+import { refresh, loadState, ensureState } from '../main.js';
 
 const TYPES = { bank: '🏦 Bank', savings: '🐷 Savings', card: '💳 Card', cash: '💵 Cash', wallet: '📱 Wallet' };
 const COLORS = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#db2777', '#7c3aed', '#475569'];
@@ -22,7 +22,7 @@ function transferModal() {
 }
 
 export async function render() {
-  await loadState(); const base = state.user.base_currency; const accs = state.accounts.filter((a) => !a.archived);
+  await ensureState(); const base = state.user.base_currency; const accs = state.accounts.filter((a) => !a.archived);
   const total = accs.reduce((s, a) => s + a.balance_base, 0); const { transfers } = await get('/transfers');
   const root = h('div', {}, h('div', { class: 'page-h' }, h('div', {}, h('h1', {}, 'Accounts'), h('p', {}, accs.length ? `Net worth across accounts: ${money(total, base)}` : 'Track bank accounts, cards, cash and wallets.')),
     h('div', { class: 'row gap' }, accs.length > 1 && h('button', { class: 'btn', onclick: transferModal }, '⇄ Transfer'), h('button', { class: 'btn primary', onclick: () => accountModal() }, '＋ Account'))));
