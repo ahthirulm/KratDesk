@@ -1,6 +1,6 @@
 import { h, state, money, field, input, modal, toast, currencySelect, categorySelect, confirmBox, catMeta, relDay, clear } from '../ui.js';
 import { get, post, del, attempt } from '../api.js';
-import { refresh, loadState, canInstall, doInstall, isStandalone } from '../main.js';
+import { refresh, loadState, canInstall, doInstall, isStandalone, checkBuild } from '../main.js';
 import { pushState, enablePush, disablePush } from '../push.js';
 
 export async function render() {
@@ -44,6 +44,12 @@ export async function render() {
     h('form', { class: 'row gap wrap', style: { marginTop: '12px' }, onsubmit: async (e) => { e.preventDefault(); const r = await attempt(() => post('/categories', { name: cn.value, icon: ci.value || '🏷️', color: cc.value }), 'Saved'); if (r) { await loadState(); refresh(); } } }, ci, cn, cc, h('button', { class: 'btn' }, 'Add / update')),
     h('p', { class: 'muted', style: { fontSize: '.8rem' } }, 'The AI only ever picks from your categories and learns from how you categorised the same item before.')));
   root.append(h('div', { class: 'card', style: { marginTop: '16px' } }, h('h2', {}, 'Your data'), h('p', { class: 'muted' }, 'Export everything you have recorded. Only you can see your data.'), h('div', { class: 'row gap' }, h('a', { class: 'btn', href: '/api/export?format=csv', download: '' }, '⬇ CSV'), h('a', { class: 'btn', href: '/api/export', download: '' }, '⬇ JSON'))));
+  const b = state.build, built = b?.built ? new Date(b.built).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const status = h('span', { class: 'muted' });
+  root.append(h('div', { class: 'card', style: { marginTop: '16px' } }, h('h2', {}, 'ℹ️ About'),
+    h('div', { class: 'list' }, h('div', { class: 'item' }, h('div', { class: 'grow muted' }, 'Version'), h('div', { class: 'amt' }, b ? 'v' + b.version : 'dev')), h('div', { class: 'item' }, h('div', { class: 'grow muted' }, 'Deployed'), h('div', { class: 'amt' }, built || '—'))),
+    h('div', { class: 'row gap wrap', style: { marginTop: '10px' } }, h('button', { class: 'btn', onclick: async () => { status.textContent = 'Checking…'; const r = await checkBuild(true); status.textContent = r === 'current' ? '✓ You are on the latest version.' : r === 'offline' ? 'Offline — try again later.' : r === 'updating' ? 'Updating…' : 'Could not check.'; } }, 'Check for updates'), status),
+    h('p', { class: 'muted', style: { fontSize: '.8rem', marginTop: '8px' } }, 'The app also checks by itself and reloads when a new version is deployed. If a screen ever looks old, compare this version with the one I tell you after each update.')));
   return root;
 }
 function passwordCard() {

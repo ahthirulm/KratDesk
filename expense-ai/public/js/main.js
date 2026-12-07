@@ -103,15 +103,18 @@ export async function enableReminders() {
 
 // ---- auto-update: an app left open for days keeps old JS modules in memory. Notice a new deployment and reload (never while you are typing or a dialog is open).
 let buildId = null, nagged = false;
-async function checkBuild() {
+export async function checkBuild(manual) {
   try {
-    const r = await fetch('/version.json', { cache: 'no-store' }); if (!r.ok) return; const { v } = await r.json();
-    if (buildId == null) { buildId = v; return; }
-    if (v === buildId) return;
+    const r = await fetch('/version.json', { cache: 'no-store' }); if (!r.ok) return manual ? 'unknown' : undefined; const info = await r.json(); const { v } = info;
+    if (buildId == null) { buildId = v; state.build = info; return manual ? 'current' : undefined; }
+    state.latest = info;
+    if (v === buildId) return manual ? 'current' : undefined;
+    if (manual) { location.reload(); return 'updating'; }
     const busy = document.querySelector('.backdrop, input:focus, textarea:focus, select:focus');
     if (!busy) { location.reload(); return; }
     if (!nagged) { nagged = true; toast('A new version is ready — it will load when you close this dialog or reopen the app.', { ms: 8000 }); }
-  } catch { /* offline */ }
+    return 'pending';
+  } catch { return manual ? 'offline' : undefined; /* offline */ }
 }
 checkBuild(); setInterval(checkBuild, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && checkBuild());
