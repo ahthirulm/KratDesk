@@ -24,3 +24,10 @@ test('normal sentences are not treated as SMS; intent routing', () => {
   assert.equal(findLast4('card no. XXXX 9876'), '9876');
   assert.equal(parseAccounts('add Sampath credit card ending 1234 limit 200000', { today: T, defaultCurrency: 'LKR' })[0].last4, '1234');
 });
+
+test('real Sampath card alert (no year, "Auth Pmt", Avl Bal ignored)', () => {
+  const t = 'Cr Crd no..**3032 Auth Pmt LKR 10,000.00 at UNION CHEMISTS PTE LTD Avl Bal LKR 190,000.00 Enq Call 0112300604\n- Sampath Bank 07-DEC';
+  assert.equal(detectIntent(t), 'sms');
+  const [m] = parseSms(t, { today: '2026-12-09' });
+  assert.deepEqual([m.amount, m.currency, m.kind, m.merchant, m.date, m.last4], [10000, 'LKR', 'expense', 'Union Chemists Pte Ltd', '2026-12-07', '3032']);
+});

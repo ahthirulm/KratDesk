@@ -21,7 +21,7 @@ const KEYWORDS = {
   Shopping: 'shoe shoes shirt clothes dress bag watch phone laptop shopping bought mall jeans trousers sandals gadget furniture electronics',
   'Bills & Utilities': 'electricity water bill internet wifi mobile recharge phone-bill dialog mobitel airtel utility gas-bill broadband',
   'Rent & Housing': 'rent mortgage maintenance repair plumber housing deposit',
-  Health: 'doctor medicine pharmacy hospital clinic dental dentist medical lab test gym health insurance',
+  Health: 'doctor medicine pharmacy chemist chemists hospital clinic dental dentist medical lab test gym health insurance',
   Education: 'school tuition fees course class book books exam university college stationery',
   Entertainment: 'movie cinema game concert party show bar pub fun',
   Travel: 'hotel trip vacation holiday airbnb booking visa tour resort',
