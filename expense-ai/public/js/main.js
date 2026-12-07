@@ -100,3 +100,18 @@ export async function enableReminders() {
   if (r !== 'granted') return 'Notifications are blocked. Allow them in your browser/site settings.';
   localStorage.removeItem('sw-notified'); await checkReminders(); return 'On — you will be notified when payments are due each time you open the app.';
 }
+
+// ---- auto-update: an app left open for days keeps old JS modules in memory. Notice a new deployment and reload (never while you are typing or a dialog is open).
+let buildId = null, nagged = false;
+async function checkBuild() {
+  try {
+    const r = await fetch('/version.json', { cache: 'no-store' }); if (!r.ok) return; const { v } = await r.json();
+    if (buildId == null) { buildId = v; return; }
+    if (v === buildId) return;
+    const busy = document.querySelector('.backdrop, input:focus, textarea:focus, select:focus');
+    if (!busy) { location.reload(); return; }
+    if (!nagged) { nagged = true; toast('A new version is ready — it will load when you close this dialog or reopen the app.', { ms: 8000 }); }
+  } catch { /* offline */ }
+}
+checkBuild(); setInterval(checkBuild, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && checkBuild());
