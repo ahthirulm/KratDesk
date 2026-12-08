@@ -3,7 +3,7 @@ import { Navigate } from "react-router-dom";
 import { ShieldCheck, Globe2, CalendarClock } from "lucide-react";
 import { useAuth } from "@/auth";
 import * as svc from "@/data/service";
-import { Logo } from "@/ui/Brand";
+import { APP_VERSION, Logo } from "@/ui/Brand";
 import { COUNTRIES, Field, Notice, TIME_ZONES, useAction } from "@/ui/bits";
 
 function Frame({ children }: { children: React.ReactNode }) {
@@ -11,8 +11,8 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-screen grid lg:grid-cols-2">
       <section className="hidden lg:flex flex-col justify-between bg-navy text-white p-12 relative overflow-hidden">
-        <div aria-hidden className="absolute -right-24 -top-24 size-96 rounded-full bg-brand/30" /><div aria-hidden className="absolute -left-16 bottom-10 size-64 rounded-full bg-accent/20" />
-        <Logo light size={34} />
+        <div aria-hidden className="absolute -right-24 -top-24 size-96 rounded-full bg-brand/30 pulse-slow" /><div aria-hidden className="absolute -left-16 bottom-10 size-64 rounded-full bg-good/25" /><div aria-hidden className="absolute right-16 bottom-24 size-24 rounded-full bg-accent/80" />
+        <Logo plate height={56} />
         <div className="relative space-y-6 max-w-md">
           <h2 className="text-4xl font-extrabold leading-tight">One Workforce.<br /><span className="text-accent">Every Time Zone.</span></h2>
           <ul className="space-y-3 text-white/90">
@@ -21,11 +21,11 @@ function Frame({ children }: { children: React.ReactNode }) {
             <li className="flex gap-3"><ShieldCheck className="text-brand shrink-0" />Role- and department-scoped access with audit trail</li>
           </ul>
         </div>
-        <p className="relative text-sm text-white/60">Data stays in this browser. Nothing is sent to DTiQ systems.</p>
+        <p className="relative text-sm text-white/70">Data stays in this browser. Nothing is sent to DTiQ systems. · Version {APP_VERSION}</p>
       </section>
       <section className="flex items-center justify-center p-6">
-        <div className="w-full max-w-md space-y-5">
-          <div className="lg:hidden"><Logo /></div>
+        <div className="w-full max-w-md space-y-5 page">
+          <div className="lg:hidden"><Logo height={48} /></div>
           {!secure && <Notice kind="error">This page needs HTTPS (or localhost) for secure password hashing. Serve it through CloudFront or another HTTPS endpoint.</Notice>}
           {children}
         </div>
@@ -47,7 +47,7 @@ export function LoginPage() {
         <Field label="Work email"><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Password"><input className="input" type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
         {a.error && <Notice kind="error">{a.error}</Notice>}
-        <button className="btn btn-primary w-full justify-center" disabled={a.busy}>{a.busy ? "Signing in…" : "Sign in"}</button>
+        <button className="btn btn-primary w-full justify-center" data-busy={a.busy} disabled={a.busy}>{a.busy ? "Signing in…" : "Sign in"}</button>
         <p className="muted text-xs">Accounts are stored on this device only. Five failed attempts lock the account for 15 minutes.</p>
       </form>
     </Frame>

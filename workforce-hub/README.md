@@ -12,3 +12,9 @@ BUCKET=my-bucket npm run deploy:s3   # upload to S3 (needs AWS CLI credentials)
 ```
 
 First visit shows a one-time setup screen that creates the Super Administrator. Serve over HTTPS (CloudFront) in production.
+
+## Version 0.2.0
+
+Official DTiQ logo and brand palette, animated UI, leave requests routed to the right approver (manager → team lead →
+department manager → HR/admin, optional HR second stage), approvals queue, in-app notifications, readable audit log and
+login history, scoped reports with CSV export. See `docs/02-product-plan.md` sections 10–11.

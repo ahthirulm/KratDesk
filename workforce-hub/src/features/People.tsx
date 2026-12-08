@@ -17,7 +17,7 @@ export function Departments() {
         <form className="card p-5 grid md:grid-cols-[1fr_1fr_auto] gap-3 items-end" onSubmit={(e) => { e.preventDefault(); a.run(async () => { await svc.createDepartment(s, name, tz); setName(""); await load(); }); }}>
           <Field label="New department"><input className="input" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Customer Support" /></Field>
           <Field label="Reference time zone"><select className="input" value={tz} onChange={(e) => setTz(e.target.value)}>{TIME_ZONES.map((z) => <option key={z}>{z}</option>)}</select></Field>
-          <button className="btn btn-primary" disabled={a.busy}>Add</button>
+          <button className="btn btn-primary" data-busy={a.busy} disabled={a.busy}>Add</button>
           {a.error && <div className="md:col-span-3"><Notice kind="error">{a.error}</Notice></div>}
         </form>
       )}

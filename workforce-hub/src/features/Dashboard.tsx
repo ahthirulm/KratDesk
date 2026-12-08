@@ -5,29 +5,34 @@ import { useAuth } from "@/auth";
 import * as svc from "@/data/service";
 import type { Department, Employee } from "@/data/model";
 import { formatInZone } from "@/core/time";
-import { Empty, Page } from "@/ui/bits";
+import { Empty, Page, StatusBadge, fmtRange, useCountUp } from "@/ui/bits";
+import type { LeaveRequest } from "@/data/model";
 
-function Stat({ icon: I, label, value, color }: { icon: typeof Users; label: string; value: number | string; color: string }) {
-  return <div className="card p-5 flex items-center gap-4"><span className="size-12 rounded-xl grid place-items-center text-white" style={{ background: color }}><I aria-hidden /></span><div><div className="text-2xl font-bold">{value}</div><div className="muted text-sm">{label}</div></div></div>;
+function Stat({ icon: I, label, value, color }: { icon: typeof Users; label: string; value: number; color: string }) {
+  const v = useCountUp(value);
+  return <div className="card p-5 flex items-center gap-4 lift"><span className="size-12 rounded-xl grid place-items-center text-white" style={{ background: color }}><I aria-hidden /></span><div><div className="text-2xl font-bold tabular-nums">{v}</div><div className="muted text-sm">{label}</div></div></div>;
 }
 
 export function Dashboard() {
   const { session } = useAuth(); const s = session!;
-  const [emps, setEmps] = useState<Employee[]>([]); const [deps, setDeps] = useState<Department[]>([]); const [now, setNow] = useState(new Date());
-  useEffect(() => { svc.listEmployees().then(setEmps); svc.listDepartments().then(setDeps); const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
+  const [emps, setEmps] = useState<Employee[]>([]); const [deps, setDeps] = useState<Department[]>([]); const [now, setNow] = useState(new Date()); const [mine, setMine] = useState<LeaveRequest[]>([]); const [waiting, setWaiting] = useState(0);
+  useEffect(() => { svc.listEmployees().then(setEmps); svc.listDepartments().then(setDeps); svc.listLeave(s).then((r) => setMine(r.filter((x) => x.employeeId === s.employee.id).slice(0, 4))); svc.listApprovalQueue(s).then((q) => setWaiting(q.length)); const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
   const active = emps.filter((e) => e.status === "active");
   const zones = [...new Map(active.map((e) => [e.timeZone, e])).keys()].sort();
   const canSeeAll = svc.allowed(s, "users.view");
   return (
     <Page title={`Welcome, ${s.employee.fullName.split(" ")[0]}`} subtitle="One Workforce. Every Time Zone.">
       {canSeeAll && (
-        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 stagger">
           <Stat icon={Users} label="Active employees" value={active.length} color="#117FC3" />
           <Stat icon={Building2} label="Departments" value={deps.filter((d) => !d.archived).length} color="#0F2B4D" />
           <Stat icon={Globe2} label="Countries" value={new Set(active.map((e) => e.country)).size} color="#71BF44" />
           <Stat icon={Clock} label="Time zones" value={zones.length} color="#F79227" />
         </div>
       )}
+      {waiting > 0 && <Link to="/approvals" className="card p-4 flex items-center justify-between lift border-l-4 border-l-accent"><span className="font-semibold">{waiting} leave request{waiting === 1 ? " is" : "s are"} waiting for your decision</span><span className="btn btn-accent">Review</span></Link>}
+      <section className="card p-5" aria-labelledby="mine"><h2 id="mine" className="font-bold mb-3">My recent leave</h2>
+        {mine.length === 0 ? <p className="muted text-sm">No leave requests yet. <Link className="text-brand underline" to="/leave">Request leave</Link></p> : <ul className="divide-y divide-[var(--line)]">{mine.map((r) => <li key={r.id} className="py-2 flex justify-between gap-2"><span>{r.typeName} · {fmtRange(r.startDate, r.endDate)}</span><StatusBadge status={r.status} /></li>)}</ul>}</section>
       <section className="card p-5" aria-labelledby="clock">
         <h2 id="clock" className="font-bold mb-3 flex items-center gap-2"><Globe2 size={18} aria-hidden />World clock</h2>
         {zones.length === 0 ? <Empty>No employees yet. <Link className="text-brand underline" to="/employees">Add your first employee</Link> to see their local times here.</Empty> : (
@@ -38,7 +43,7 @@ export function Dashboard() {
           </ul>
         )}
       </section>
-      <p className="muted text-sm">Scheduling, leave, attendance and holidays arrive in Phases 2–4. See <code>docs/02-product-plan.md</code>.</p>
+      <p className="muted text-sm">Scheduling, attendance and holidays arrive in later phases. See <code>docs/02-product-plan.md</code>.</p>
     </Page>
   );
 }

@@ -53,7 +53,7 @@ a user cannot grant a role containing a permission they do not hold (escalation 
 
 ## 3. Navigation (permission-adaptive)
 
-Built in Phase 1: **Dashboard · Employees · Departments · Audit log · Settings** (Organization, Grok/AI, Backup).
+Built (v0.2.0): **Dashboard · Leave & PTO · Approvals · Employees · Departments · Reports · Audit & logins · Notifications · Settings** (Organization, Grok/AI, Backup).
 Planned: My Schedule, Team Schedule, Global Calendar, Leave & PTO, Attendance, Availability, Shift Marketplace,
 Approvals, Reports. Unbuilt modules are intentionally *not shown* — no dead buttons.
 
@@ -76,9 +76,9 @@ Approvals, Reports. Unbuilt modules are intentionally *not shown* — no dead bu
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Foundation: branded shell, local auth, RBAC engine, org/dept/team/employee mgmt, audit chain, backup export, Grok settings, S3 deploy script, tested time-zone & coverage primitives | **Done in this change** |
+| 1 | Foundation (v0.1): branded shell, local auth, RBAC engine, org/dept/team/employee mgmt, audit chain, backup export, Grok settings, S3 deploy script, tested time-zone & coverage primitives | **Done in this change** |
 | 2 | Scheduling: shift templates, staffing requirements, weekly grid, drafts/publish/version diff, conflict detection, heatmap | next |
-| 3 | Leave: policies, append-only balance ledger, requests/approvals, holiday calendars (admin-entered + CSV import; no live provider) | |
+| 3 | Leave (v0.2 — **done** except holidays): leave types, append-only balance ledger, requests, role-routed approvals, optional HR second stage, override with justification, in-app notifications, HR balance adjustments. **Still to do:** public-holiday calendars, accrual/carry-over rules, per-department delegation UI | partly done |
 | 4 | Attendance: clock in/out/breaks, corrections, statuses, swaps, open shifts | |
 | 5 | Reports + CSV/Excel/PDF export, bulk import with preview, ICS calendar export, rules-based schedule assistant, backup **import**, Grok-assisted summaries | |
 | 6 | Hardening: a11y audit, perf (virtualisation), e2e tests, CloudFront/OAC IaC, DR drill | |
@@ -123,3 +123,23 @@ Ship a small proxy before using real employee data so the key is not in the brow
 1. Single-operator (one browser) acceptable, or do you need multi-user sharing? That decides whether a backend is added.
 2. Please provide the Shifts screenshot and the official logo SVG.
 3. Grok model id and who owns the xAI key.
+
+## 10. Leave approval routing (v0.2)
+
+A request is routed to the nearest eligible tier; eligibility comes from real permissions + scope, never from a stored list:
+
+1. **Line manager** (employee's `managerId`, if they hold `leave.approve` over the employee)
+2. **Team lead(s)** with a team-scoped `leave.approve` for one of the employee's teams
+3. **Department manager(s)** with a department-scoped grant
+4. **HR / Administrator** (global `leave.approve`) — used when nobody local exists (e.g. a manager's own leave) or as the second stage
+
+Rules: nobody approves their own request; inactive users and expired delegations are skipped; leave types can require
+an **HR second stage**; HR/Super Admin outside the chain may **override**, which needs a written justification; two
+people deciding at once cannot both succeed (single-transaction version check); medical-type reasons are visible only to
+the employee and HR. Every step writes a plain-language audit entry and an in-app notification.
+
+## 11. Audit & login history (v0.2)
+
+* **Activity log:** one sentence per event ("Mo Manager — Approved Bob Builder's Annual Leave request (3 day(s), …)"), category chips, search, date range, expandable before→after changes, CSV export.
+* **Login history:** every sign-in, failure, lock-out, blocked attempt, sign-out and idle timeout with browser/OS/time zone, per-person last sign-in, 7-day tiles, CSV export.
+* Hash-chain integrity check shown on the page.

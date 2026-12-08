@@ -7,7 +7,12 @@ import { LoginPage, SetupPage } from "./features/AuthPages";
 import { Shell } from "./features/Shell";
 import { Dashboard } from "./features/Dashboard";
 import { Departments, Employees } from "./features/People";
-import { AuditPage, SettingsPage } from "./features/Admin";
+import { SettingsPage } from "./features/Admin";
+import { AuditPage } from "./features/Audit";
+import { LeavePage } from "./features/Leave";
+import { ApprovalsPage } from "./features/Approvals";
+import { NotificationsPage } from "./features/Notifications";
+import { ReportsPage } from "./features/Reports";
 
 // Hash routing: works on plain S3/CloudFront with no rewrite rules.
 createRoot(document.getElementById("root")!).render(
@@ -22,6 +27,10 @@ createRoot(document.getElementById("root")!).render(
             <Route path="employees" element={<Employees />} />
             <Route path="departments" element={<Departments />} />
             <Route path="audit" element={<AuditPage />} />
+            <Route path="leave" element={<LeavePage />} />
+            <Route path="approvals" element={<ApprovalsPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
+            <Route path="reports" element={<ReportsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
         </Routes>

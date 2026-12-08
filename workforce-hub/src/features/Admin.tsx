@@ -3,7 +3,6 @@ import { Bot, Download, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/auth";
 import * as svc from "@/data/service";
 import { DATA_CLASS_INFO, DEFAULT_GROK, type DataClass, type GrokSettings, type OrgSettings } from "@/data/model";
-import type { AuditEntry } from "@/core/audit";
 import { Field, Notice, Page, TIME_ZONES, useAction } from "@/ui/bits";
 
 function OrgCard() {
@@ -19,7 +18,7 @@ function OrgCard() {
       <Field label="First day of week"><select className="input" disabled={!can} value={f.firstDayOfWeek} onChange={(e) => setF({ ...f, firstDayOfWeek: +e.target.value as OrgSettings["firstDayOfWeek"] })}><option value={1}>Monday</option><option value={0}>Sunday</option><option value={6}>Saturday</option></select></Field>
       <Field label="Theme"><select className="input" disabled={!can} value={f.theme} onChange={(e) => setF({ ...f, theme: e.target.value as OrgSettings["theme"] })}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></Field>
       <Field label="Idle sign-out (minutes)"><input className="input" type="number" min={5} max={480} disabled={!can} value={f.sessionIdleMinutes} onChange={(e) => setF({ ...f, sessionIdleMinutes: +e.target.value })} /></Field>
-      <div className="sm:col-span-2 flex items-center gap-3">{can && <button className="btn btn-primary" disabled={a.busy}>Save</button>}{a.error && <Notice kind="error">{a.error}</Notice>}{a.done && <Notice kind="ok">{a.done}</Notice>}</div>
+      <div className="sm:col-span-2 flex items-center gap-3">{can && <button className="btn btn-primary" data-busy={a.busy} disabled={a.busy}>Save</button>}{a.error && <Notice kind="error">{a.error}</Notice>}{a.done && <Notice kind="ok">{a.done}</Notice>}</div>
     </form>
   );
 }
@@ -49,7 +48,7 @@ function GrokCard() {
           <label key={c} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={g.allowedData.includes(c)} onChange={() => toggle(c)} />{DATA_CLASS_INFO[c].label}{DATA_CLASS_INFO[c].sensitive && <span className="badge text-accent"><ShieldAlert size={12} aria-hidden />Sensitive</span>}</label>))}
       </fieldset>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={g.redactNames} onChange={(e) => setG({ ...g, redactNames: e.target.checked })} />Replace employee names with pseudonyms before sending</label>
-      <div className="flex items-center gap-3"><button className="btn btn-primary" disabled={a.busy}>Save integration</button>{a.error && <Notice kind="error">{a.error}</Notice>}{a.done && <Notice kind="ok">{a.done}</Notice>}</div>
+      <div className="flex items-center gap-3"><button className="btn btn-primary" data-busy={a.busy} disabled={a.busy}>Save integration</button>{a.error && <Notice kind="error">{a.error}</Notice>}{a.done && <Notice kind="ok">{a.done}</Notice>}</div>
       <p className="muted text-xs">Browser limits: direct calls from a static site depend on the provider's CORS policy, and any key in a browser is exposed to this device's user. For production use, route calls through a small proxy you control.</p>
     </form>
   );
@@ -66,16 +65,3 @@ function BackupCard() {
 }
 
 export function SettingsPage() { return <Page title="Settings"><OrgCard /><GrokCard /><BackupCard /></Page>; }
-
-export function AuditPage() {
-  const { session } = useAuth(); const [rows, setRows] = useState<AuditEntry[]>([]); const [broken, setBroken] = useState<number | null>(null);
-  useEffect(() => { svc.listAudit(session!).then((r) => { setRows([...r.entries].reverse()); setBroken(r.brokenAt); }); }, [session]);
-  return (
-    <Page title="Audit log" subtitle="Hash-chained, append-only record of sensitive actions.">
-      {broken === null ? <Notice kind="ok">Chain verified: {rows.length} entries intact.</Notice> : <Notice kind="error">Tampering detected at entry #{broken}.</Notice>}
-      <div className="card overflow-x-auto"><table className="w-full text-sm"><caption className="sr-only">Audit entries</caption>
-        <thead><tr className="text-left muted border-b border-[var(--line)]">{["#", "When", "Action", "Target"].map((h) => <th scope="col" className="p-3" key={h}>{h}</th>)}</tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.seq} className="border-b border-[var(--line)] last:border-0"><td className="p-3 tabular-nums">{r.seq}</td><td className="p-3 whitespace-nowrap">{new Date(r.at).toLocaleString()}</td><td className="p-3 font-mono">{r.action}</td><td className="p-3 muted truncate max-w-xs">{r.target}</td></tr>)}</tbody></table></div>
-    </Page>
-  );
-}
