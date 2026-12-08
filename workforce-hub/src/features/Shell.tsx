@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
-import { Activity, BarChart3, Bell, CalendarRange, CalendarDays, CheckSquare, LayoutDashboard, LogOut, Moon, ScrollText, Settings, Sun, Users, Building2 } from "lucide-react";
+import { Activity, ListChecks, BarChart3, Bell, CalendarRange, CalendarDays, CheckSquare, LayoutDashboard, LogOut, Moon, ScrollText, Settings, Sun, Users, Building2 } from "lucide-react";
 import { useAuth } from "@/auth";
 import * as svc from "@/data/service";
 import type { Permission } from "@/core/permissions";
@@ -12,6 +12,7 @@ const NAV: { to: string; label: string; icon: typeof Users; perm?: Permission; a
   { to: "/schedule", label: "Schedule", icon: CalendarRange, any: ["schedule.view.own", "schedule.view.team", "schedule.view.department", "schedule.view.global"] },
   { to: "/live", label: "Live board", icon: Activity, any: ["schedule.view.team", "schedule.view.department", "schedule.view.global"] },
   { to: "/leave", label: "Leave & PTO", icon: CalendarDays, perm: "leave.request" },
+  { to: "/tasks", label: "Tasks", icon: ListChecks },
   { to: "/approvals", label: "Approvals", icon: CheckSquare, any: ["leave.approve", "leave.override"] },
   { to: "/employees", label: "Employees", icon: Users, perm: "users.view" },
   { to: "/departments", label: "Departments", icon: Building2, perm: "users.view" },

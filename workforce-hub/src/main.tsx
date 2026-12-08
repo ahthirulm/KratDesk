@@ -14,6 +14,7 @@ import { ApprovalsPage } from "./features/Approvals";
 import { NotificationsPage } from "./features/Notifications";
 import { SchedulePage } from "./features/Schedule";
 import { LiveBoardPage } from "./features/LiveBoard";
+import { TasksPage } from "./features/Tasks";
 import { ReportsPage } from "./features/Reports";
 
 // Hash routing: works on plain S3/CloudFront with no rewrite rules.
@@ -31,6 +32,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="audit" element={<AuditPage />} />
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="live" element={<LiveBoardPage />} />
+            <Route path="tasks" element={<TasksPage />} />
             <Route path="leave" element={<LeavePage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="notifications" element={<NotificationsPage />} />

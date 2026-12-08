@@ -5,7 +5,7 @@ import * as svc from "@/data/service";
 import type { Employee, Shift, ShiftColor, ShiftTemplate, Team } from "@/data/model";
 import { spanOf, weeklyHours } from "@/core/schedule";
 import { Avatar, ClockWidget } from "@/ui/clock";
-import { Field, Notice, Page, useAction } from "@/ui/bits";
+import { Field, Notice, Page, useAction, useEscape } from "@/ui/bits";
 import { toast } from "@/ui/toast";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -117,6 +117,7 @@ export function SchedulePage() {
 }
 
 function ShiftDialog({ init, data, tpls, h24, onClose, onDone }: { init: { shift?: Shift; cell: Cell }; data: svc.ScheduleData; tpls: ShiftTemplate[]; h24: boolean; onClose: () => void; onDone: () => Promise<void> }) {
+  useEscape(onClose);
   const { session } = useAuth(); const s = session!; const a = useAction(); const x = init.shift;
   const [f, setF] = useState({ employeeId: x ? x.employeeId : init.cell.emp?.id ?? null, teamId: x?.teamId ?? init.cell.team?.id ?? null, date: x?.date ?? init.cell.date, start: x?.start ?? "09:00", end: x?.end ?? "17:00", label: x?.label ?? "Day", color: (x?.color ?? "blue") as ShiftColor, notes: x?.notes ?? "", saveTpl: false });
   const dept = data.teams.find((t) => t.id === f.teamId)?.departmentId ?? x?.departmentId ?? null;

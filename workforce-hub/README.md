@@ -23,3 +23,8 @@ login history, scoped reports with CSV export. See `docs/02-product-plan.md` sec
 
 Teams-style weekly **Schedule** grid (open shifts, templates, drag to move, copy week, publish, conflict detection),
 **clock in/out/break**, and a manager **Live board** showing who is online, on shift, late, on break, on leave or off shift.
+
+## Version 0.4.0
+
+**Task tracker:** assign and track work with configurable priorities and statuses, colleague requests with accept/decline,
+private tasks, change requests, and a manager workload view with inline and bulk re-prioritising. See `docs/02-product-plan.md` §13.

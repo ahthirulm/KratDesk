@@ -45,3 +45,8 @@ export const STATUS_STYLE: Record<string, { cls: string; icon: string; label: st
 export const StatusBadge = ({ status }: { status: string }) => { const x = STATUS_STYLE[status] ?? STATUS_STYLE.cancelled; return <span className={`badge ${x.cls}`}><span aria-hidden>{x.icon}</span>{x.label}</span>; };
 export const fmtDate = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 export const fmtRange = (a: string, b: string) => (a === b ? fmtDate(a) : `${fmtDate(a)} → ${fmtDate(b)}`);
+
+/** Close a modal on Escape no matter where focus is. */
+export function useEscape(onClose: () => void) {
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [onClose]);
+}

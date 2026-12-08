@@ -3,6 +3,7 @@ import { Bot, Download, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/auth";
 import * as svc from "@/data/service";
 import { DATA_CLASS_INFO, DEFAULT_GROK, type DataClass, type GrokSettings, type OrgSettings } from "@/data/model";
+import type { TaskSettings } from "@/core/tasks";
 import { Field, Notice, Page, TIME_ZONES, useAction } from "@/ui/bits";
 
 function OrgCard() {
@@ -64,4 +65,44 @@ function BackupCard() {
   return <div className="card p-5 space-y-3"><h2 className="font-bold text-lg">Backup</h2><p className="muted text-sm">Data lives only in this browser. Export regularly. Backups exclude passwords and API keys.</p><button className="btn btn-ghost" onClick={dl} disabled={a.busy}><Download size={16} aria-hidden />Export backup (JSON)</button>{a.error && <Notice kind="error">{a.error}</Notice>}</div>;
 }
 
-export function SettingsPage() { return <Page title="Settings"><OrgCard /><GrokCard /><BackupCard /></Page>; }
+
+function TaskSettingsCard() {
+  const { session } = useAuth(); const s = session!; const a = useAction(); const [t, setT] = useState<TaskSettings | null>(null);
+  useEffect(() => { svc.getTaskSettings().then(setT); }, []);
+  if (!svc.allowed(s, "tasks.settings") || !t) return null;
+  const mv = <K extends "priorities" | "statuses">(k: K, i: number, d: -1 | 1) => { const arr = [...t[k]]; const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; setT({ ...t, [k]: k === "priorities" ? (arr as TaskSettings["priorities"]).map((p, n) => ({ ...p, rank: n })) : arr } as TaskSettings); };
+  const tog = (k: keyof TaskSettings, label: string, hint?: string) => <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={t[k] as boolean} onChange={(e) => setT({ ...t, [k]: e.target.checked })} /><span><b>{label}</b>{hint && <span className="muted block text-xs">{hint}</span>}</span></label>;
+  const slug = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "x";
+  return (
+    <form className="card p-5 space-y-5" onSubmit={(e) => { e.preventDefault(); a.run(async () => setT(await svc.saveTaskSettings(s, t)), "Task settings saved"); }}>
+      <h2 className="font-bold text-lg">Task tracker</h2>
+      <div className="grid lg:grid-cols-2 gap-5">
+        <fieldset><legend className="label">Priority levels (top = most important)</legend><ul className="space-y-2">{t.priorities.map((p, i) => (
+          <li key={p.id} className="flex gap-2 items-center"><input type="color" aria-label={`${p.name} colour`} value={p.color} onChange={(e) => setT({ ...t, priorities: t.priorities.map((x) => x.id === p.id ? { ...x, color: e.target.value } : x) })} className="size-9 rounded" /><input className="input" aria-label="Priority name" value={p.name} onChange={(e) => setT({ ...t, priorities: t.priorities.map((x) => x.id === p.id ? { ...x, name: e.target.value } : x) })} />
+            <button type="button" className="btn btn-ghost !px-2" aria-label={`Move ${p.name} up`} onClick={() => mv("priorities", i, -1)}>↑</button><button type="button" className="btn btn-ghost !px-2" aria-label={`Move ${p.name} down`} onClick={() => mv("priorities", i, 1)}>↓</button>
+            <button type="button" className="btn btn-ghost !px-2" aria-label={`Remove ${p.name}`} onClick={() => setT({ ...t, priorities: t.priorities.filter((x) => x.id !== p.id).map((x, n) => ({ ...x, rank: n })) })}>✕</button></li>))}</ul>
+          <button type="button" className="btn btn-ghost mt-2" onClick={() => setT({ ...t, priorities: [...t.priorities, { id: slug("p" + Date.now()), name: "New level", color: "#117FC3", rank: t.priorities.length }] })}>+ Add level</button></fieldset>
+        <fieldset><legend className="label">Statuses</legend><ul className="space-y-2">{t.statuses.map((x, i) => (
+          <li key={x.id} className="flex gap-2 items-center flex-wrap"><input type="color" aria-label={`${x.name} colour`} value={x.color} onChange={(e) => setT({ ...t, statuses: t.statuses.map((y) => y.id === x.id ? { ...y, color: e.target.value } : y) })} className="size-9 rounded" /><input className="input !w-40" aria-label="Status name" value={x.name} onChange={(e) => setT({ ...t, statuses: t.statuses.map((y) => y.id === x.id ? { ...y, name: e.target.value } : y) })} />
+            <select className="input !w-auto" aria-label={`Type of ${x.name}`} value={x.category} onChange={(e) => setT({ ...t, statuses: t.statuses.map((y) => y.id === x.id ? { ...y, category: e.target.value as typeof x.category } : y) })}><option value="todo">Not started</option><option value="active">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></select>
+            <button type="button" className="btn btn-ghost !px-2" aria-label={`Move ${x.name} up`} onClick={() => mv("statuses", i, -1)}>↑</button><button type="button" className="btn btn-ghost !px-2" aria-label={`Remove ${x.name}`} onClick={() => setT({ ...t, statuses: t.statuses.filter((y) => y.id !== x.id) })}>✕</button></li>))}</ul>
+          <button type="button" className="btn btn-ghost mt-2" onClick={() => setT({ ...t, statuses: [...t.statuses, { id: slug("s" + Date.now()), name: "New status", color: "#117FC3", category: "active" }] })}>+ Add status</button></fieldset>
+      </div>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="space-y-3"><h3 className="font-semibold">Who can assign</h3><p className="muted text-xs">Managers and team leads assign within their scope through their role. These rules cover colleagues.</p>
+          {tog("allowPeerAssign", "Colleagues can assign tasks to each other")}
+          <Field label="Colleague scope"><select className="input" disabled={!t.allowPeerAssign} value={t.peerScope} onChange={(e) => setT({ ...t, peerScope: e.target.value as TaskSettings["peerScope"] })}><option value="team">Same team</option><option value="department">Same department</option><option value="company">Anyone in the company</option></select></Field>
+          {tog("peerNeedsAccept", "Colleague requests must be accepted first", "The task appears on the assignee's list only after they accept (or they can decline with a reason).")}
+          <Field label="Highest priority a colleague may set"><select className="input" value={t.peerMinRank} onChange={(e) => setT({ ...t, peerMinRank: +e.target.value })}>{t.priorities.map((p) => <option key={p.id} value={p.rank}>{p.name}{p.rank === 0 ? " (no limit)" : ""}</option>)}</select></Field></div>
+        <div className="space-y-3"><h3 className="font-semibold">Visibility & control</h3>
+          {tog("allowPrivate", "Allow private tasks", "Only the assignee and the person who created the task can see the details.")}
+          {tog("privatePlaceholder", "Show managers a hidden “private task” in workload counts", "Managers can see how busy someone is without seeing what the private task is.")}
+          {tog("teammatesSeeEachOther", "Teammates can see each other's non-private tasks")}
+          {tog("assigneeCanEditPriority", "Assignees can change priority and deadline of tasks others gave them", "When off, they use “Request change”, which notifies the assigner and their manager.")}</div>
+      </div>
+      <div className="flex items-center gap-3"><button className="btn btn-primary" data-busy={a.busy}>Save task settings</button>{a.error && <Notice kind="error">{a.error}</Notice>}{a.done && <Notice kind="ok">{a.done}</Notice>}</div>
+    </form>
+  );
+}
+
+export function SettingsPage() { return <Page title="Settings"><OrgCard /><TaskSettingsCard /><GrokCard /><BackupCard /></Page>; }

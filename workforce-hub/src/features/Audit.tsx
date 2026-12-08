@@ -6,12 +6,12 @@ import type { AuditEntry } from "@/core/audit";
 import { Empty, Notice, Page } from "@/ui/bits";
 import { downloadCsv } from "@/ui/csv";
 
-type Cat = "security" | "people" | "leave" | "schedule" | "settings" | "data";
+type Cat = "security" | "people" | "leave" | "schedule" | "tasks" | "settings" | "data";
 const CAT: Record<Cat, { label: string; cls: string }> = {
   security: { label: "Security", cls: "text-red-700 dark:text-red-300" }, people: { label: "People & org", cls: "text-brand" },
-  leave: { label: "Leave", cls: "text-green-700 dark:text-good" }, schedule: { label: "Schedule & attendance", cls: "text-navy dark:text-white" }, settings: { label: "Settings", cls: "text-orange-700 dark:text-accent" }, data: { label: "Data", cls: "text-slate" },
+  leave: { label: "Leave", cls: "text-green-700 dark:text-good" }, tasks: { label: "Tasks", cls: "text-brand" }, schedule: { label: "Schedule & attendance", cls: "text-navy dark:text-white" }, settings: { label: "Settings", cls: "text-orange-700 dark:text-accent" }, data: { label: "Data", cls: "text-slate" },
 };
-export const categoryOf = (action: string): Cat => action.startsWith("auth.") ? "security" : action.startsWith("leave.") ? "leave" : /^(schedule|attendance)\./.test(action) ? "schedule" : /^(user|department|team|org)\./.test(action) ? "people" : action.startsWith("data.") ? "data" : "settings";
+export const categoryOf = (action: string): Cat => action.startsWith("auth.") ? "security" : action.startsWith("leave.") ? "leave" : /^(schedule|attendance)\./.test(action) ? "schedule" : /^tasks?\./.test(action) ? "tasks" : /^(user|department|team|org)\./.test(action) ? "people" : action.startsWith("data.") ? "data" : "settings";
 
 const LABEL: Record<string, string> = { "auth.login": "Sign-in", "auth.login_failed": "Failed sign-in", "auth.login_blocked": "Blocked sign-in", "auth.locked": "Account locked", "auth.logout": "Sign-out", "auth.password_changed": "Password changed", "leave.submitted": "Leave requested", "leave.approved": "Leave approved", "leave.rejected": "Leave rejected", "leave.overridden": "Leave override", "leave.cancelled": "Leave cancelled", "leave.balance_adjusted": "Balance adjusted", "user.created": "Employee created" };
 const label = (a: string) => LABEL[a] ?? a.replace(/[._]/g, " ").replace(/^./, (c) => c.toUpperCase());

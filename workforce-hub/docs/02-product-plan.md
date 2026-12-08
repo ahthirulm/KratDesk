@@ -53,7 +53,7 @@ a user cannot grant a role containing a permission they do not hold (escalation 
 
 ## 3. Navigation (permission-adaptive)
 
-Built (v0.3.0): **Dashboard · Schedule · Live board · Leave & PTO · Approvals · Employees · Departments · Reports · Audit & logins · Notifications · Settings** (Organization, Grok/AI, Backup).
+Built (v0.4.0): **Dashboard · Tasks · Schedule · Live board · Leave & PTO · Approvals · Employees · Departments · Reports · Audit & logins · Notifications · Settings** (Organization, Grok/AI, Backup).
 Planned: My Schedule, Team Schedule, Global Calendar, Leave & PTO, Attendance, Availability, Shift Marketplace,
 Approvals, Reports. Unbuilt modules are intentionally *not shown* — no dead buttons.
 
@@ -162,3 +162,39 @@ Online & working · On break · Should be working (late / not clocked in) · Sta
 time per person, current/next shift, "since" time and flags (Not clocked in, Missing clock-out, Long break). Clocking in is
 the source of truth for "online"; it is never inferred. Scope follows permissions: a manager sees only their people, and
 leave appears only as "On leave" (no type or reason).
+
+## 13. Task tracker (v0.4)
+
+**Purpose:** record what each person is working on, with priority, deadline and status; let managers, team leads and
+(optionally) colleagues assign work; let managers re-prioritise quickly; allow private tasks.
+
+**Everything is configurable** (Settings → Task tracker, needs `tasks.settings`): priority levels (name, colour, order — top is
+most important), statuses (name, colour, type: Not started / In progress / Blocked / Done), colleague assignment on/off and
+scope (team / department / company), acceptance requirement, the highest priority a colleague may set, private tasks on/off,
+whether managers see a hidden "private task" placeholder, teammate visibility, and whether assignees may edit priority
+and deadline themselves. The config can't strand existing tasks or remove the last Not-started/In-progress/Done status.
+
+**Who can do what** (one pure function, `core/tasks.ts`, enforced in the service layer):
+
+| Action | Assignee | Creator | Manager / team lead in scope | Colleague |
+|---|---|---|---|---|
+| See details | ✔ | ✔ | ✔ (not private) | only if shared / teammate option |
+| Change status | ✔ | ✔ | ✔ | – |
+| Change priority & deadline | own tasks, or if config allows; otherwise **Request change** | ✔ | ✔ | – |
+| Reassign / edit title / delete | – | ✔ | ✔ | – |
+| Make private | on self-created tasks | ✔ | – | – |
+
+**Assigning:** managers/team leads with `tasks.assign` assign within their scope immediately. Colleagues (if enabled)
+create a **request**: capped priority, waits in the assignee's *Requests* tab until accepted or declined with a reason.
+
+**Re-prioritising (the "Andrew" case):** *Team workload* shows each person's open / urgent / overdue / blocked counts and a
+load bar; selecting a person lists their tasks sorted by priority then deadline, with inline priority and deadline editing,
+a one-click **Make urgent**, and bulk set-priority / set-deadline over multiple tasks. Every change is recorded in the task's
+activity history, notifies the assignee, and appears as a sentence in the audit log.
+
+**Privacy:** a private task is visible only to the assignee, creator and anyone it is explicitly shared with. Managers
+see "N private (details hidden)" in the workload counts — never the title, priority or deadline. Private task titles are
+never written to the audit log or notifications to others.
+
+**Integrity:** version checks stop two people overwriting each other; deadlines show Overdue / Due today / Due tomorrow;
+accepted-state changes require acceptance first.
