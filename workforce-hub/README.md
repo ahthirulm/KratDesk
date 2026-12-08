@@ -18,3 +18,8 @@ First visit shows a one-time setup screen that creates the Super Administrator. 
 Official DTiQ logo and brand palette, animated UI, leave requests routed to the right approver (manager → team lead →
 department manager → HR/admin, optional HR second stage), approvals queue, in-app notifications, readable audit log and
 login history, scoped reports with CSV export. See `docs/02-product-plan.md` sections 10–11.
+
+## Version 0.3.0
+
+Teams-style weekly **Schedule** grid (open shifts, templates, drag to move, copy week, publish, conflict detection),
+**clock in/out/break**, and a manager **Live board** showing who is online, on shift, late, on break, on leave or off shift.

@@ -53,7 +53,7 @@ a user cannot grant a role containing a permission they do not hold (escalation 
 
 ## 3. Navigation (permission-adaptive)
 
-Built (v0.2.0): **Dashboard · Leave & PTO · Approvals · Employees · Departments · Reports · Audit & logins · Notifications · Settings** (Organization, Grok/AI, Backup).
+Built (v0.3.0): **Dashboard · Schedule · Live board · Leave & PTO · Approvals · Employees · Departments · Reports · Audit & logins · Notifications · Settings** (Organization, Grok/AI, Backup).
 Planned: My Schedule, Team Schedule, Global Calendar, Leave & PTO, Attendance, Availability, Shift Marketplace,
 Approvals, Reports. Unbuilt modules are intentionally *not shown* — no dead buttons.
 
@@ -77,7 +77,7 @@ Approvals, Reports. Unbuilt modules are intentionally *not shown* — no dead bu
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Foundation (v0.1): branded shell, local auth, RBAC engine, org/dept/team/employee mgmt, audit chain, backup export, Grok settings, S3 deploy script, tested time-zone & coverage primitives | **Done in this change** |
-| 2 | Scheduling: shift templates, staffing requirements, weekly grid, drafts/publish/version diff, conflict detection, heatmap | next |
+| 2 | Scheduling (v0.3 — **partly done**): weekly grid modelled on Teams Shifts, shift templates, open shifts, drafts → publish with notifications, copy week, drag-to-move, conflict detection (overlap / leave / rest), clock in/out/break, manager **Live board**. **Still to do:** staffing-requirement intervals + coverage heatmap, recurring shifts, draft-vs-published diff, day/month/timeline views, swaps & open-shift requests | partly done |
 | 3 | Leave (v0.2 — **done** except holidays): leave types, append-only balance ledger, requests, role-routed approvals, optional HR second stage, override with justification, in-app notifications, HR balance adjustments. **Still to do:** public-holiday calendars, accrual/carry-over rules, per-department delegation UI | partly done |
 | 4 | Attendance: clock in/out/breaks, corrections, statuses, swaps, open shifts | |
 | 5 | Reports + CSV/Excel/PDF export, bulk import with preview, ICS calendar export, rules-based schedule assistant, backup **import**, Grok-assisted summaries | |
@@ -143,3 +143,22 @@ the employee and HR. Every step writes a plain-language audit entry and an in-ap
 * **Activity log:** one sentence per event ("Mo Manager — Approved Bob Builder's Annual Leave request (3 day(s), …)"), category chips, search, date range, expandable before→after changes, CSV export.
 * **Login history:** every sign-in, failure, lock-out, blocked attempt, sign-out and idle timeout with browser/OS/time zone, per-person last sign-in, 7-day tiles, CSV export.
 * Hash-chain integrity check shown on the page.
+
+## 12. Schedule grid and Live board (v0.3)
+
+**Schedule** (modelled on the supplied Teams Shifts screenshot): weeks navigated with Today / ◀ ▶; people grouped by team
+(collapsible) with weekly hours and member counts; an *Open shifts* row per team; colour-coded shift cards using the brand
+palette; approved leave as grey "All day" cards (restricted types show only "Leave"); ⚠ markers plus a conflicts list;
+per-day headcount and hours; sticky people column; search and team filter. Managers click a cell to add a shift (templates,
+overnight shifts, "save as template"), drag a card to move it, copy the week forward and publish drafts. Employees only see
+**published** shifts for themselves; drafts are visible only to people who can edit that team/department.
+Times are shown in each person's own time zone; hours are real elapsed time (DST-correct).
+
+**Conflicts** are real problems only: the same person double-booked, a shift on approved leave, or less than 8h rest.
+Many people on the same hours is normal coverage and is *not* flagged.
+
+**Live board** (managers: anyone with team/department/global schedule view): one screen, six lanes refreshed every 30s —
+Online & working · On break · Should be working (late / not clocked in) · Starting soon · On leave · Off shift — with local
+time per person, current/next shift, "since" time and flags (Not clocked in, Missing clock-out, Long break). Clocking in is
+the source of truth for "online"; it is never inferred. Scope follows permissions: a manager sees only their people, and
+leave appears only as "On leave" (no type or reason).

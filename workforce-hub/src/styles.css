@@ -52,3 +52,12 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 @keyframes slow { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 .pulse-slow { animation: slow 7s ease-in-out infinite; }
+/* Shift card colours: brand palette, readable text, light + dark */
+.sh { border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 16%, var(--card)); color: var(--ink); border-radius: 8px; transition: transform .15s, box-shadow .15s; }
+.sh:hover { transform: translateY(-2px); box-shadow: 0 8px 18px -10px rgb(15 43 77 / .6); }
+.sh-blue { --c: #117fc3; } .sh-green { --c: #71bf44; } .sh-orange { --c: #f79227; } .sh-navy { --c: #3b5f8f; } .sh-gray { --c: #818b98; }
+.sh-draft { border-style: dashed; border-top: 1px dashed var(--c); border-right: 1px dashed var(--c); border-bottom: 1px dashed var(--c); }
+.sh-leave { --c: #818b98; background: color-mix(in srgb, #818b98 28%, var(--card)); }
+.cell:hover .add { opacity: 1; } .add { opacity: 0; transition: opacity .15s; }
+.drop { outline: 2px dashed #117fc3; outline-offset: -4px; background: color-mix(in srgb, #117fc3 10%, transparent); }
+.lane-enter > * { animation: pop-in .3s both; }

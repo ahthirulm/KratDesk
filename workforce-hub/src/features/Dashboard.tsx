@@ -5,6 +5,7 @@ import { useAuth } from "@/auth";
 import * as svc from "@/data/service";
 import type { Department, Employee } from "@/data/model";
 import { formatInZone } from "@/core/time";
+import { ClockWidget } from "@/ui/clock";
 import { Empty, Page, StatusBadge, fmtRange, useCountUp } from "@/ui/bits";
 import type { LeaveRequest } from "@/data/model";
 
@@ -30,6 +31,7 @@ export function Dashboard() {
           <Stat icon={Clock} label="Time zones" value={zones.length} color="#F79227" />
         </div>
       )}
+      <section aria-labelledby="tc"><h2 id="tc" className="sr-only">Time clock</h2><ClockWidget /></section>
       {waiting > 0 && <Link to="/approvals" className="card p-4 flex items-center justify-between lift border-l-4 border-l-accent"><span className="font-semibold">{waiting} leave request{waiting === 1 ? " is" : "s are"} waiting for your decision</span><span className="btn btn-accent">Review</span></Link>}
       <section className="card p-5" aria-labelledby="mine"><h2 id="mine" className="font-bold mb-3">My recent leave</h2>
         {mine.length === 0 ? <p className="muted text-sm">No leave requests yet. <Link className="text-brand underline" to="/leave">Request leave</Link></p> : <ul className="divide-y divide-[var(--line)]">{mine.map((r) => <li key={r.id} className="py-2 flex justify-between gap-2"><span>{r.typeName} · {fmtRange(r.startDate, r.endDate)}</span><StatusBadge status={r.status} /></li>)}</ul>}</section>
