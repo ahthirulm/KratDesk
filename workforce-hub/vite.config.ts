@@ -9,6 +9,12 @@ export default defineConfig({
   base: "./", // relative asset paths: works from any S3 bucket prefix
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { "@": path.resolve(__dirname, "src") } },
-  test: { environment: "node", include: ["src/**/*.test.ts"] },
+  resolve: {
+    alias: [
+      // Self-hosted build: the UI talks to the server instead of IndexedDB.
+      ...(process.env.VITE_BACKEND === "remote" ? [{ find: /^@\/data\/service$/, replacement: path.resolve(__dirname, "src/data/remote.ts") }] : []),
+      { find: "@", replacement: path.resolve(__dirname, "src") },
+    ],
+  },
+  test: { environment: "node", include: ["src/**/*.test.ts", "server/**/*.test.ts"] },
 });

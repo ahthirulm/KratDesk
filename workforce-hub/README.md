@@ -28,3 +28,13 @@ Teams-style weekly **Schedule** grid (open shifts, templates, drag to move, copy
 
 **Task tracker:** assign and track work with configurable priorities and statuses, colleague requests with accept/decline,
 private tasks, change requests, and a manager workload view with inline and bulk re-prioritising. See `docs/02-product-plan.md` §13.
+
+## Self-hosting (AWS VPS)
+
+`npm run build:selfhost` builds the server-backed web app (`VITE_BACKEND=remote`) and bundles the Node/PostgreSQL server.
+Docker Compose + Caddy (automatic HTTPS), backups to S3 and the full runbook are in `deploy/aws/` and
+[`docs/03-aws-vps-deployment.md`](docs/03-aws-vps-deployment.md). Integration tests need a real database:
+
+```bash
+TEST_DATABASE_URL=postgres://user@localhost:5432/scratch npm run test:integration   # WARNING: drops the public schema of that database
+```

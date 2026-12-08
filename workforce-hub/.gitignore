@@ -1,2 +1,7 @@
 node_modules/
 dist/
+dist-server
+
+# The root .gitignore ignores any "data/" directory; src/data is source code and must be tracked.
+!src/data/
+!src/data/**

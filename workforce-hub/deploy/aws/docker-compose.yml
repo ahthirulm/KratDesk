@@ -1,0 +1,31 @@
+# Run from the repo's workforce-hub/ directory:  docker compose -f deploy/aws/docker-compose.yml --env-file deploy/aws/.env up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: workforce
+      POSTGRES_USER: workforce
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U workforce -d workforce"], interval: 10s, timeout: 5s, retries: 5 }
+    # No published ports: only the api container can reach the database.
+  api:
+    build: { context: ../.., dockerfile: deploy/aws/Dockerfile }
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgres://workforce:${DB_PASSWORD}@db:5432/workforce
+      APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env}
+      SETUP_CODE: ${SETUP_CODE:-}
+      PUBLIC_ORIGIN: https://${DOMAIN:?set DOMAIN in .env}
+      TRUST_PROXY: "true"
+      COOKIE_SECURE: "true"
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN}" }
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data, caddy_config:/config]
+volumes: { pgdata: {}, caddy_data: {}, caddy_config: {} }

@@ -1,0 +1,2 @@
+# /etc/cron.d/workforce-hub  — nightly backup at 02:10 UTC
+10 2 * * * root /opt/KratDesk/workforce-hub/deploy/aws/backup.sh >> /var/log/workforce-backup.log 2>&1

@@ -56,7 +56,7 @@ export function LoginPage() {
 
 export function SetupPage() {
   const { setUp, ready, refresh } = useAuth(); const a = useAction();
-  const [f, setF] = useState({ companyName: "DTiQ", fullName: "", email: "", password: "", country: "United States", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  const [f, setF] = useState({ companyName: "DTiQ", fullName: "", email: "", password: "", country: "United States", setupCode: "", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
   if (!ready) return null;
   if (setUp) return <Navigate to="/login" replace />;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
@@ -64,7 +64,8 @@ export function SetupPage() {
     <Frame>
       <h1 className="text-3xl font-bold">Set up your workspace</h1>
       <form className="card p-6 space-y-4" onSubmit={(e) => { e.preventDefault(); a.run(async () => { await svc.setupOrganization(f); await refresh(); }); }}>
-        <Notice kind="info">Creates the first Super Administrator. Everything is stored in this browser's IndexedDB; export backups regularly.</Notice>
+        <Notice kind="info">{svc.isRemote ? "Creates the first Super Administrator. Data is stored in your organisation's database on the server." : "Creates the first Super Administrator. Everything is stored in this browser's IndexedDB; export backups regularly."}</Notice>
+        {svc.isRemote && <Field label="Setup code" hint="The SETUP_CODE value from the server's .env file."><input className="input" type="password" required autoComplete="off" value={f.setupCode} onChange={set("setupCode")} /></Field>}
         <Field label="Company name"><input className="input" required value={f.companyName} onChange={set("companyName")} /></Field>
         <Field label="Your full name"><input className="input" required value={f.fullName} onChange={set("fullName")} /></Field>
         <Field label="Work email"><input className="input" type="email" required value={f.email} onChange={set("email")} /></Field>

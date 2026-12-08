@@ -5,7 +5,6 @@ import type { OrgSettings } from "@/data/model";
 interface Ctx { session: svc.Session | null; org: OrgSettings | null; ready: boolean; setUp: boolean; signIn(e: string, p: string): Promise<void>; signOut(reason?: "manual" | "idle"): void; refresh(): Promise<void> }
 const C = createContext<Ctx>(null!);
 export const useAuth = () => useContext(C);
-const KEY = "dtiq.session";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<svc.Session | null>(null);
@@ -15,14 +14,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     setSetUp(await svc.isSetUp()); setOrg(await svc.getOrg());
-    const id = sessionStorage.getItem(KEY);
-    if (id) { try { setSession(await svc.buildSession(id)); } catch { sessionStorage.removeItem(KEY); setSession(null); } }
+    setSession(await svc.restoreSession());
   }, []);
   useEffect(() => { refresh().finally(() => setReady(true)); }, [refresh]);
 
   const sessRef = useRef<svc.Session | null>(null); sessRef.current = session;
-  const signOut = useCallback((reason: "manual" | "idle" = "manual") => { const s = sessRef.current; sessionStorage.removeItem(KEY); setSession(null); if (s) void svc.logout(s, reason); }, []);
-  const signIn = useCallback(async (e: string, p: string) => { const s = await svc.login(e, p); sessionStorage.setItem(KEY, s.employee.id); setSession(s); last.current = Date.now(); }, []);
+  const signOut = useCallback((reason: "manual" | "idle" = "manual") => { const s = sessRef.current; svc.rememberSession(null); setSession(null); if (s) void svc.logout(s, reason); }, []);
+  const signIn = useCallback(async (e: string, p: string) => { const s = await svc.login(e, p); svc.rememberSession(s); setSession(s); last.current = Date.now(); }, []);
 
   // idle timeout from org policy
   useEffect(() => {
