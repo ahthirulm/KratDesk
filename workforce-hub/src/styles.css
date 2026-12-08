@@ -1,0 +1,31 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-navy: #0f2b4d;
+  --color-brand: #117fc3;
+  --color-accent: #f79227;
+  --color-good: #71bf44;
+  --color-slate: #818b98;
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+:root { --bg: #f3f6fa; --card: #ffffff; --ink: #0f2b4d; --muted: #5b6573; --line: #dfe5ec; }
+.dark { --bg: #091a2f; --card: #0f2b4d; --ink: #eef3f9; --muted: #a9b4c2; --line: #1f4066; }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
+@layer components {
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgb(15 43 77 / .06), 0 6px 20px -12px rgb(15 43 77 / .25); }
+.muted { color: var(--muted); }
+.input { width: 100%; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: .55rem .75rem; min-height: 40px; }
+.input:focus-visible, .btn:focus-visible, a:focus-visible, button:focus-visible { outline: 3px solid #117fc3; outline-offset: 2px; }
+.btn { display: inline-flex; align-items: center; gap: .5rem; border-radius: 10px; padding: .55rem 1rem; min-height: 40px; font-weight: 600; transition: transform .12s, background .15s; cursor: pointer; }
+.btn:active { transform: scale(.98); }
+.btn-primary { background: #117fc3; color: #fff; } .btn-primary:hover { background: #0e6aa5; }
+.btn-accent { background: #f79227; color: #0f2b4d; } .btn-accent:hover { background: #e58318; }
+.btn-ghost { border: 1px solid var(--line); color: var(--ink); } .btn-ghost:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.label { display: block; font-size: .8rem; font-weight: 600; margin-bottom: .25rem; }
+.badge { display: inline-flex; align-items: center; gap: .3rem; padding: .1rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600; border: 1px solid currentColor; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
